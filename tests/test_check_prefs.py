@@ -1,7 +1,9 @@
+import io
 import sys
 import tempfile
 import unittest
 import zipfile
+from contextlib import redirect_stdout
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -39,6 +41,39 @@ class CheckPrefsTests(unittest.TestCase):
             self.assertEqual(check_prefs.main(["check_prefs.py", tmp, str(ROOT / "src/prefs/lite.js")]), 2)
             (Path(tmp) / "application.ini").write_text("[App]\n", encoding="utf-8")
             self.assertEqual(check_prefs.main(["check_prefs.py", tmp, str(ROOT / "src/prefs/lite.js")]), 2)
+
+    def test_main_checks_browser_defaults_and_skips_own_prefs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            install = Path(tmp) / "zen"
+            browser = install / "browser"
+            defaults = browser / "defaults" / "preferences"
+            defaults.mkdir(parents=True)
+            (install / "application.ini").write_text("[App]\n", encoding="utf-8")
+            (defaults / "browser.js").write_text(
+                'pref("test.browser.default", true);\n'
+                + "".join(f'pref("test.dummy.{i}", true);\n' for i in range(1000)),
+                encoding="utf-8",
+            )
+            with zipfile.ZipFile(browser / "omni.ja", "w") as archive:
+                archive.writestr("modules/prefs.js", 'const prefName = "test.browser.archive";')
+
+            prefs = Path(tmp) / "test.js"
+            valid = (
+                'pref("test.browser.default", true);\n'
+                'pref("test.browser.archive", true);\n'
+                'pref("zenlite.test.only", true);\n'
+            )
+            prefs.write_text(valid, encoding="utf-8")
+            args = ["check_prefs.py", str(install), str(prefs)]
+            with redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(check_prefs.main(args), 0)
+            self.assertIn("all 2 prefs are known", output.getvalue())
+
+            prefs.write_text(valid + 'pref("test.unknown.pref", false);\n', encoding="utf-8")
+            with redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(check_prefs.main(args), 1)
+            self.assertIn("unknown pref in test.js: test.unknown.pref", output.getvalue())
+            self.assertIn("1 of 3 prefs are not known", output.getvalue())
 
 
 if __name__ == "__main__":
