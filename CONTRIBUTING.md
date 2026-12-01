@@ -2,6 +2,13 @@
 
 Thanks for contributing to Zen Browser Lite.
 
+## Before You Contribute (Star Requirement)
+
+Before requesting assignment on an issue or opening a pull request, please **star this repository** on GitHub.
+
+- **Claiming an issue:** Issue claims are verified against repository stargazers before assignment. Star the repo first, then comment on the issue with a brief summary of your approach.
+- **Pull requests:** External pull requests are automatically checked by [`.github/workflows/star-check.yml`](.github/workflows/star-check.yml) (`star-check`).
+
 ## Repository Layout
 
 - `src/autoconfig.js`, `src/zen-lite.cfg` — Firefox AutoConfig entrypoint and timed tab unloader (`zenLiteUnloader`)
