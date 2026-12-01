@@ -48,6 +48,7 @@ Usage: install-macos.sh [options]
   --profile DIR          Make the zen-lite command start with this existing profile,
                          e.g. one from ~/Library/Application Support/zen/Profiles.
   --uninstall            Remove Zen Browser Lite (your profiles are kept).
+  --status               Show install status, tier, and version info.
   --dry-run              Preview the planned action without making changes.
   -h, --help             Show this help.
 
@@ -64,6 +65,7 @@ while [ $# -gt 0 ]; do
     --zen-dmg) need_val "$@"; zen_dmg="$2"; shift 2 ;;
     --profile) need_val "$@"; profile="$2"; shift 2 ;;
     --uninstall) action="uninstall"; shift ;;
+    --status) action="status"; shift ;;
     --dry-run) dry_run=1; shift ;;
     -h | --help) usage; exit 0 ;;
     *) usage >&2; die "unknown option: $1" ;;
@@ -77,7 +79,7 @@ done
 abspath() { # absolute path of a possibly missing path, without realpath (macOS < 13)
   local dir base
   dir="$(dirname -- "$1")"; base="$(basename -- "$1")"
-  if [ "$dry_run" -eq 0 ]; then
+  if [ "$dry_run" -eq 0 ] && [ "$action" != "status" ]; then
     mkdir -p -- "$dir" 2>/dev/null || true
   fi
   if [ -d "$dir" ]; then printf '%s/%s\n' "$(cd -- "$dir" && pwd -P)" "$base"; else printf '%s\n' "$1"; fi
@@ -112,6 +114,48 @@ print_dry_run() {
   fi
   printf '  %-10s %s\n' "source:" "$source_desc"
 }
+
+print_status() {
+  local line key val
+  local m_zen_lite="?" m_tier="?" m_zen="?" m_release="?" m_installed="?"
+  local launcher_status
+  [ -d "$app" ] || die "${APP_NAME} is not installed in $prefix."
+  [ -f "$resources/$MARKER" ] || die "$app does not look like a ${APP_NAME} install (missing $MARKER)."
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      *=*)
+        key="${line%%=*}"
+        val="${line#*=}"
+        case "$key" in
+          zen-lite) m_zen_lite="$val" ;;
+          tier) m_tier="$val" ;;
+          zen) m_zen="$val" ;;
+          release) m_release="$val" ;;
+          installed) m_installed="$val" ;;
+        esac
+        ;;
+    esac
+  done <"$resources/$MARKER"
+  if [ -x "$bin_dir/zen-lite" ]; then
+    launcher_status="$bin_dir/zen-lite (present)"
+  else
+    launcher_status="$bin_dir/zen-lite (missing)"
+  fi
+  say "${APP_NAME} status"
+  printf '  %-10s %s\n' "prefix:" "$prefix"
+  printf '  %-10s %s\n' "app:" "$app"
+  printf '  %-10s %s\n' "tier:" "$m_tier"
+  printf '  %-10s %s\n' "zen-lite:" "$m_zen_lite"
+  printf '  %-10s %s\n' "zen:" "$m_zen"
+  printf '  %-10s %s\n' "release:" "$m_release"
+  printf '  %-10s %s\n' "installed:" "$m_installed"
+  printf '  %-10s %s\n' "launcher:" "$launcher_status"
+}
+
+if [ "$action" = "status" ]; then
+  print_status
+  exit 0
+fi
 
 if [ "$action" = "uninstall" ]; then
   is_running && die "${APP_NAME} is running. Quit it first."

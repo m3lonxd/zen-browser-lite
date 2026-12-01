@@ -55,6 +55,7 @@ Resmi disk görüntüsündeki `Zen.app`, `~/Applications/Zen Browser Lite.app` o
 | `--tier max` | `-Tier max` | Site izolasyonunu kapatır. Aşağıdaki uyarıyı oku. |
 | `--profile KLASÖR` | `-ProfileDir KLASÖR` | Mevcut bir profille açar, örneğin şu anki Zen profilin. Önce Zen'i kapat. |
 | `--set-default` (Linux) | `-RegisterBrowser` | Linux: varsayılan tarayıcı yapar. Windows: tarayıcı olarak kaydeder ve Varsayılan uygulamalar sayfasını açar, orada seçersin; Windows bunu programların sessizce yapmasına izin vermez. macOS'ta Sistem Ayarları > Masaüstü ve Dock'tan seç. |
+| `--status` | `-Status` | Kurulum yolunu, etkin katmanı, sürümleri ve başlatıcı/kısayol durumunu gösterir. |
 | `--uninstall` | `-Uninstall` | Kaldırır. Profillere dokunmaz. |
 
 Zen profilleri: Linux'ta `~/.zen`, Windows'ta `%APPDATA%\zen\Profiles`, macOS'ta `~/Library/Application Support/zen/Profiles`. Güncellemek için kurulum betiğini yeniden çalıştırman yeterli.

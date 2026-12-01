@@ -53,6 +53,7 @@ Usage: install.sh [options]
   --no-desktop           Do not add a menu entry and icon.
   --set-default          Make Zen Browser Lite the default web browser.
   --uninstall            Remove Zen Browser Lite (your profiles are kept).
+  --status               Show install status, tier, and version info.
   --dry-run              Preview the planned action without making changes.
   -h, --help             Show this help.
 
@@ -71,6 +72,7 @@ while (($#)); do
     --no-desktop) desktop=0; shift ;;
     --set-default) set_default=1; shift ;;
     --uninstall) action="uninstall"; shift ;;
+    --status) action="status"; shift ;;
     --dry-run) dry_run=1; shift ;;
     -h | --help) usage; exit 0 ;;
     *) usage >&2; die "unknown option: $1" ;;
@@ -148,6 +150,53 @@ print_dry_run() {
   fi
   printf '  %-10s %s\n' "source:" "$source_desc"
 }
+
+print_status() {
+  local line key val
+  local m_zen_lite="?" m_tier="?" m_zen="?" m_release="?" m_installed="?"
+  local launcher_status desktop_status
+  [[ -d "$prefix" ]] || die "Zen Browser Lite is not installed in $prefix."
+  [[ -f "$prefix/$MARKER_NAME" ]] || die "$prefix does not look like a Zen Browser Lite install (missing $MARKER_NAME)."
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    case "$line" in
+      *=*)
+        key="${line%%=*}"
+        val="${line#*=}"
+        case "$key" in
+          zen-lite) m_zen_lite="$val" ;;
+          tier) m_tier="$val" ;;
+          zen) m_zen="$val" ;;
+          release) m_release="$val" ;;
+          installed) m_installed="$val" ;;
+        esac
+        ;;
+    esac
+  done <"$prefix/$MARKER_NAME"
+  if [[ -x "$bin_dir/zen-lite" ]]; then
+    launcher_status="$bin_dir/zen-lite (present)"
+  else
+    launcher_status="$bin_dir/zen-lite (missing)"
+  fi
+  if [[ -f "$apps_dir/zen-lite.desktop" ]]; then
+    desktop_status="$apps_dir/zen-lite.desktop (present)"
+  else
+    desktop_status="$apps_dir/zen-lite.desktop (missing)"
+  fi
+  say "Zen Browser Lite status"
+  printf '  %-10s %s\n' "prefix:" "$prefix"
+  printf '  %-10s %s\n' "tier:" "$m_tier"
+  printf '  %-10s %s\n' "zen-lite:" "$m_zen_lite"
+  printf '  %-10s %s\n' "zen:" "$m_zen"
+  printf '  %-10s %s\n' "release:" "$m_release"
+  printf '  %-10s %s\n' "installed:" "$m_installed"
+  printf '  %-10s %s\n' "launcher:" "$launcher_status"
+  printf '  %-10s %s\n' "desktop:" "$desktop_status"
+}
+
+if [[ "$action" == "status" ]]; then
+  print_status
+  exit 0
+fi
 
 if [[ "$action" == "uninstall" ]]; then
   if is_running; then

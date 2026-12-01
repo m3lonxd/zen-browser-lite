@@ -32,6 +32,8 @@
   the default silently.
 .PARAMETER Uninstall
   Remove Zen Browser Lite. Profiles are kept.
+.PARAMETER Status
+  Show install status, tier, and version info.
 .PARAMETER DryRun
   Preview the planned install or uninstall without downloading or making changes.
 #>
@@ -45,6 +47,7 @@ param(
   [switch] $NoShortcut,
   [switch] $RegisterBrowser,
   [switch] $Uninstall,
+  [switch] $Status,
   [switch] $DryRun,
   # Test hook: force one way of unpacking the installer.
   [ValidateSet("auto", "7z", "tar", "7zr")] [string] $Extractor = "auto"
@@ -106,6 +109,42 @@ function Write-DryRun([string] $ActionName, [string] $SourceDesc) {
     Write-Host ("  {0,-10} {1}" -f "profile:", $ProfileDir)
   }
   Write-Host ("  {0,-10} {1}" -f "source:", $SourceDesc)
+}
+
+function Write-Status {
+  if (-not (Test-Path $Prefix)) {
+    Fail "$AppName is not installed in $Prefix."
+  }
+  $markerPath = Join-Path $Prefix $MarkerName
+  if (-not (Test-Path $markerPath)) {
+    Fail "$Prefix does not look like a $AppName install (missing $MarkerName)."
+  }
+  $meta = @{}
+  foreach ($line in (Get-Content -Path $markerPath)) {
+    $idx = $line.IndexOf("=")
+    if ($idx -gt 0) {
+      $meta[$line.Substring(0, $idx)] = $line.Substring($idx + 1)
+    }
+  }
+  $zenLiteVal = if ($meta.ContainsKey("zen-lite")) { $meta["zen-lite"] } else { "?" }
+  $tierVal = if ($meta.ContainsKey("tier")) { $meta["tier"] } else { "?" }
+  $zenVal = if ($meta.ContainsKey("zen")) { $meta["zen"] } else { "?" }
+  $releaseVal = if ($meta.ContainsKey("release")) { $meta["release"] } else { "?" }
+  $installedVal = if ($meta.ContainsKey("installed")) { $meta["installed"] } else { "?" }
+  $shortcutStatus = if (Test-Path $ShortcutPath) { "$ShortcutPath (present)" } else { "$ShortcutPath (missing)" }
+  Say "$AppName status"
+  Write-Host ("  {0,-10} {1}" -f "prefix:", $Prefix)
+  Write-Host ("  {0,-10} {1}" -f "tier:", $tierVal)
+  Write-Host ("  {0,-10} {1}" -f "zen-lite:", $zenLiteVal)
+  Write-Host ("  {0,-10} {1}" -f "zen:", $zenVal)
+  Write-Host ("  {0,-10} {1}" -f "release:", $releaseVal)
+  Write-Host ("  {0,-10} {1}" -f "installed:", $installedVal)
+  Write-Host ("  {0,-10} {1}" -f "shortcut:", $shortcutStatus)
+}
+
+if ($Status) {
+  Write-Status
+  return
 }
 
 if ($Uninstall) {
@@ -234,9 +273,10 @@ try {
   Copy-Item (Join-Path $src "autoconfig.js") (Join-Path $staged "defaults\pref\autoconfig.js") -Force
   Copy-Item (Join-Path $src "prefs\$Tier.js") (Join-Path $staged "browser\defaults\preferences\zen-lite-prefs.js") -Force
   Copy-Item (Join-Path $src "zen-lite.cfg") (Join-Path $staged "zen-lite.cfg") -Force
+  $installedAt = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
   @(
     "zen-lite=$ZenLiteVersion", "tier=$Tier", "zen=$zenAppVersion", "release=$releaseTag",
-    "installed=" + (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+    "installed=$installedAt"
   ) | Set-Content -Path (Join-Path $staged $MarkerName) -Encoding ASCII
 
   # Swap the new build in; keep the old one until the new one is in place.

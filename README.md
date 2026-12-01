@@ -59,6 +59,7 @@ Copies `Zen.app` from the official disk image to `~/Applications/Zen Browser Lit
 | `--profile DIR` | `-ProfileDir DIR` | Start with an existing profile, for example your current Zen profile. |
 | `--set-default` (Linux) | `-RegisterBrowser` | Linux: make it the default browser. Windows: register it as a browser and open Default apps, where you pick it; Windows does not let a program do that silently. On macOS choose it in System Settings > Desktop & Dock. |
 | `--zen-version TAG` | `-ZenVersion TAG` | Install a specific Zen release instead of the latest. |
+| `--status` | `-Status` | Show install path, active tier, versions, and launcher/shortcut status. |
 | `--uninstall` | `-Uninstall` | Remove Zen Browser Lite. Profiles are kept. |
 
 Run the installer again at any time to update Zen and Zen Browser Lite; settings and profiles stay.

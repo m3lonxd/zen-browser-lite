@@ -29,6 +29,17 @@ codesign --verify --deep "$app" || fail "app signature does not verify"
 [ -x "$HOME/.local/bin/zen-lite" ] || fail "launcher missing"
 ok "fresh install copies Zen.app, adds the layer and re-signs it"
 
+bash "$repo/install-macos.sh" --status >"$work/out.log" 2>&1 || { cat "$work/out.log"; fail "--status failed"; }
+app_real="$(cd -- "$HOME/Applications" && pwd -P)/Zen Browser Lite.app"
+grep -qF "$app_real" "$work/out.log" || fail "--status missing app path"
+grep -qE "tier:[[:space:]]+lite" "$work/out.log" || fail "--status missing tier"
+grep -qE "zen-lite:[[:space:]]+" "$work/out.log" || fail "--status missing zen-lite version"
+grep -qE "zen:[[:space:]]+" "$work/out.log" || fail "--status missing zen version"
+grep -qE "release:[[:space:]]+local" "$work/out.log" || fail "--status missing release"
+grep -qE "installed:[[:space:]]+[0-9T:-]+Z" "$work/out.log" || fail "--status missing timestamp"
+grep -qF "$HOME/.local/bin/zen-lite (present)" "$work/out.log" || fail "--status missing launcher presence"
+ok "--status reports installed path, tier, versions, timestamp, and launcher"
+
 touch "$res/stale-file"
 run --tier max || { cat "$work/out.log"; fail "update failed"; }
 cmp -s "$res/browser/defaults/preferences/zen-lite-prefs.js" "$repo/src/prefs/max.js" || fail "max prefs not installed"
@@ -47,8 +58,12 @@ ok "--profile is quoted into the launcher; non-profile folders are refused"
 mkdir -p "$work/foreign/Zen Browser Lite.app" && touch "$work/foreign/Zen Browser Lite.app/keep"
 if run --prefix "$work/foreign"; then fail "installed over a foreign app"; fi
 if bash "$repo/install-macos.sh" --uninstall --prefix "$work/foreign" >/dev/null 2>&1; then fail "uninstalled a foreign app"; fi
+if bash "$repo/install-macos.sh" --status --prefix "$work/foreign" >"$work/out.log" 2>&1; then fail "--status succeeded on a foreign app"; fi
+grep -qE '\.zen-lite-install|not look like' "$work/out.log" || fail "wrong error for --status on foreign app"
+if bash "$repo/install-macos.sh" --status --prefix "$work/missing" >"$work/out.log" 2>&1; then fail "--status succeeded on a missing app"; fi
+grep -q "not installed" "$work/out.log" || fail "wrong error for --status on missing app"
 [ -f "$work/foreign/Zen Browser Lite.app/keep" ] || fail "foreign app modified"
-ok "foreign apps are refused for install and uninstall"
+ok "foreign and missing apps are refused for install, uninstall, and status"
 
 bash "$repo/install-macos.sh" --uninstall >"$work/out.log" 2>&1 || { cat "$work/out.log"; fail "uninstall failed"; }
 [ ! -e "$app" ] || fail "app still there"

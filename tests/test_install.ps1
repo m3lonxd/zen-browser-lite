@@ -36,6 +36,17 @@ try {
   if (-not (Select-String -Path (Join-Path $prefix ".zen-lite-install") -Pattern "^tier=lite$" -Quiet)) { Fail "marker lacks tier" }
   Ok "fresh install unpacks Zen and places the Zen Browser Lite files ($Extractor)"
 
+  # 1b. -Status reports install details without modifying anything.
+  $statusOut = (& $installer -Status -Prefix $prefix *>&1 | Out-String)
+  if ($statusOut -notmatch [regex]::Escape($prefix)) { Fail "-Status missing prefix`n$statusOut" }
+  if ($statusOut -notmatch "tier:\s+lite") { Fail "-Status missing tier`n$statusOut" }
+  if ($statusOut -notmatch "zen-lite:\s+") { Fail "-Status missing zen-lite version`n$statusOut" }
+  if ($statusOut -notmatch "zen:\s+") { Fail "-Status missing zen version`n$statusOut" }
+  if ($statusOut -notmatch "release:\s+local") { Fail "-Status missing release`n$statusOut" }
+  if ($statusOut -notmatch "installed:\s+\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z") { Fail "-Status missing timestamp`n$statusOut" }
+  if ($statusOut -notmatch "shortcut:.*\(missing\)") { Fail "-Status should report missing shortcut when -NoShortcut was used`n$statusOut" }
+  Ok "-Status reports install path, tier, versions, timestamp, and shortcut presence"
+
   # 2. Re-run switches tier in place.
   New-Item -ItemType File -Path (Join-Path $prefix "stale-file") | Out-Null
   $out = Run-Installer @{ Tier = "max" }
@@ -44,6 +55,8 @@ try {
   if (Test-Path (Join-Path $prefix "stale-file")) { Fail "old install folder was not replaced" }
   if (Get-ChildItem $work -Filter "app.old.*" -ErrorAction SilentlyContinue) { Fail "old folder left behind" }
   if ($out -notmatch "site isolation") { Fail "max tier did not warn" }
+  $statusMax = (& $installer -Status -Prefix $prefix *>&1 | Out-String)
+  if ($statusMax -notmatch "tier:\s+max") { Fail "-Status after tier switch did not show max`n$statusMax" }
   Ok "re-running updates in place, switches tier and warns for max"
 
   # 3. Shortcut, profile and registration.
@@ -60,6 +73,9 @@ try {
   $cmd = (Get-ItemProperty "HKCU:\Software\Classes\ZenLiteURL\shell\open\command")."(default)"
   if ($cmd -notlike "*zen.exe`" -profile `"$profileDir`" -osint -url `"%1`"") { Fail "URL handler command: $cmd" }
   if (-not (Get-ItemProperty "HKCU:\Software\RegisteredApplications" -Name "Zen Browser Lite" -ErrorAction SilentlyContinue)) { Fail "not registered" }
+  $statusWithShortcut = (& $installer -Status -Prefix $prefix *>&1 | Out-String)
+  if ($statusWithShortcut -notmatch "tier:\s+lite") { Fail "-Status after default reinstall did not show lite`n$statusWithShortcut" }
+  if ($statusWithShortcut -notmatch "shortcut:.*\(present\)") { Fail "-Status should report present shortcut`n$statusWithShortcut" }
   Ok "shortcut carries -profile; browser registration writes the URL handler"
 
   # 4. Bad profile and foreign folders are refused.
@@ -77,7 +93,13 @@ try {
   $threw = $false
   try { & $installer -Uninstall -Prefix $foreign *>&1 | Out-Null } catch { $threw = $true }
   if (-not $threw -or -not (Test-Path (Join-Path $foreign "important.txt"))) { Fail "uninstall touched a foreign folder" }
-  Ok "bad profiles and foreign folders are refused"
+  $threw = $false
+  try { & $installer -Status -Prefix $foreign *>&1 | Out-Null } catch { $threw = $true }
+  if (-not $threw) { Fail "-Status succeeded on a foreign folder" }
+  $threw = $false
+  try { & $installer -Status -Prefix (Join-Path $work "missing") *>&1 | Out-Null } catch { $threw = $true }
+  if (-not $threw) { Fail "-Status succeeded on a missing folder" }
+  Ok "bad profiles and foreign/missing folders are refused"
 
   # 5. Uninstall removes files, shortcut and registration.
   & $installer -Uninstall -Prefix $prefix *>&1 | Out-Null

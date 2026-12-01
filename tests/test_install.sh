@@ -36,6 +36,18 @@ grep -qx "Icon=$prefix/browser/chrome/icons/default/default128.png" "$apps/zen-l
 [[ -f "$prefix/browser/chrome/icons/default/default128.png" ]] || fail "Zen icon missing in build"
 ok "fresh install places Zen, Zen Browser Lite files, launcher, menu entry with Zen's icon"
 
+# 1b. --status reports install details without modifying anything.
+bash "$repo/install.sh" --status >"$work/out.log" 2>&1 || { cat "$work/out.log"; fail "--status failed"; }
+grep -qF "$prefix" "$work/out.log" || fail "--status missing prefix"
+grep -qE "tier:[[:space:]]+lite" "$work/out.log" || fail "--status missing tier"
+grep -qE "zen-lite:[[:space:]]+" "$work/out.log" || fail "--status missing zen-lite version"
+grep -qE "zen:[[:space:]]+" "$work/out.log" || fail "--status missing zen version"
+grep -qE "release:[[:space:]]+local" "$work/out.log" || fail "--status missing release"
+grep -qE "installed:[[:space:]]+[0-9T:-]+Z" "$work/out.log" || fail "--status missing timestamp"
+grep -qF "$HOME/.local/bin/zen-lite (present)" "$work/out.log" || fail "--status missing launcher presence"
+grep -qF "$apps/zen-lite.desktop (present)" "$work/out.log" || fail "--status missing desktop presence"
+ok "--status reports installed path, tier, versions, timestamp, and launcher"
+
 # 2. Re-run switches tier in place and keeps nothing stale.
 touch "$prefix/stale-file"
 install_zen-lite --tier max || { cat "$work/out.log"; fail "update failed"; }
@@ -62,8 +74,16 @@ if install_zen-lite --prefix "$work/foreign"; then fail "installed over a foreig
 if bash "$repo/install.sh" --uninstall --prefix "$work/foreign" >"$work/out.log" 2>&1; then
   fail "uninstalled a foreign folder"
 fi
+if bash "$repo/install.sh" --status --prefix "$work/foreign" >"$work/out.log" 2>&1; then
+  fail "--status succeeded on a foreign folder"
+fi
+grep -qE '\.zen-lite-install|not look like' "$work/out.log" || fail "wrong error for --status on foreign folder"
+if bash "$repo/install.sh" --status --prefix "$work/missing" >"$work/out.log" 2>&1; then
+  fail "--status succeeded on a missing folder"
+fi
+grep -q "not installed" "$work/out.log" || fail "wrong error for --status on missing folder"
 [[ -f "$work/foreign/important" ]] || fail "foreign folder was modified"
-ok "foreign folders are refused for install and uninstall"
+ok "foreign and missing folders are refused for install, uninstall, and status"
 
 # 5. Bad arguments and unsafe prefixes.
 if bash "$repo/install.sh" --tier turbo >"$work/out.log" 2>&1; then fail "accepted --tier turbo"; fi
@@ -82,6 +102,9 @@ ok "invalid options, missing flag values, and unsafe prefixes are rejected"
 space_prefix="$work/my zen install"
 install_zen-lite --tier max --prefix "$space_prefix" --no-desktop || { cat "$work/out.log"; fail "spaced prefix max install failed"; }
 install_zen-lite --tier lite --prefix "$space_prefix" --no-desktop || { cat "$work/out.log"; fail "max -> lite switch failed"; }
+bash "$repo/install.sh" --status --prefix "$space_prefix" >"$work/out.log" 2>&1 || { cat "$work/out.log"; fail "spaced prefix --status failed"; }
+grep -qF "$space_prefix" "$work/out.log" || fail "spaced prefix --status missing prefix"
+grep -qE "tier:[[:space:]]+lite" "$work/out.log" || fail "spaced prefix --status wrong tier"
 cmp -s "$space_prefix/browser/defaults/preferences/zen-lite-prefs.js" "$repo/src/prefs/lite.js" || fail "lite prefs not restored on max -> lite switch"
 if grep -q "site isolation" "$work/out.log"; then fail "lite tier warned about site isolation"; fi
 grep -qF -- "$(printf '%q' "$space_prefix/zen")" "$HOME/.local/bin/zen-lite" || fail "launcher lacks quoted spaced prefix"
@@ -99,6 +122,9 @@ bash "$repo/install.sh" --uninstall >"$work/out.log" 2>&1 || { cat "$work/out.lo
 [[ ! -e "$HOME/.local/bin/zen-lite" ]] || fail "launcher still there"
 [[ ! -e "$apps/zen-lite.desktop" ]] || fail "desktop entry still there"
 [[ -d "$HOME/.zen/keep.profile" ]] || fail "uninstall touched profiles"
+if bash "$repo/install.sh" --status >"$work/out.log" 2>&1; then
+  fail "--status succeeded after uninstall"
+fi
 ok "uninstall removes Zen Browser Lite and keeps profiles"
 
 echo "PASS: $passed installer checks"
