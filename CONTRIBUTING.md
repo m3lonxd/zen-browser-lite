@@ -14,7 +14,7 @@ Before requesting assignment on an issue or opening a pull request, please **sta
 - `src/autoconfig.js`, `src/zen-lite.cfg` — Firefox AutoConfig entrypoint and timed tab unloader (`zenLiteUnloader`)
 - `src/prefs/lite.js`, `src/prefs/max.js` — Default preference profiles for `lite` and `max`
 - `install.sh`, `install-macos.sh`, `install.ps1` — Linux, macOS, and Windows installers/uninstallers
-- `tests/` — Installer test suites (`test_install.sh`, `test_install_macos.sh`, `test_install.ps1`) and tab unloader E2E tests (`test_unloader.sh`, `e2e_unloader.py`)
+- `tests/` — Offline Python unit suites (`test_*.py`), installer test suites (`test_install.sh`, `test_install_macos.sh`, `test_install.ps1`) and tab unloader E2E tests (`test_unloader.sh`, `e2e_unloader.py`)
 - `tools/` — Preference validator (`check_prefs.py`) and benchmark SVG generator (`render_assets.py`)
 - `bench/` — Memory benchmark runner (`measure.py`) and recorded results (`results.json`)
 
@@ -31,6 +31,18 @@ python3 tools/check_prefs.py /path/to/unpacked/zen src/prefs/lite.js src/prefs/m
 ```
 
 `tools/check_prefs.py` extracts pref names from `libxul.so`, default pref files, and both `omni.ja` archives to verify that every preference in `src/prefs/lite.js` and `src/prefs/max.js` exists in the target Zen build.
+
+### Offline Python unit tests
+
+The Python suites run completely offline and do not require a Zen Browser
+tarball, a display server, or `xvfb-run`:
+
+```bash
+python3 -m unittest discover -s tests -p 'test_*.py' -v
+```
+
+These tests cover preference and configuration integrity, installer dry-runs,
+benchmark helpers, asset generation, and the unloader decision logic.
 
 ### 2. Linux Install & Unloader E2E Tests
 
@@ -92,3 +104,4 @@ python3 tools/render_assets.py
 - Keep `shellcheck -S style` clean across `install.sh`, `install-macos.sh`, and `tests/*.sh`.
 - Verify any changes to `src/prefs/*.js` against `tools/check_prefs.py` and keep `README.md` / `README.tr.md` documentation aligned with behavior and defaults.
 - Use focused branches and atomic pull requests summarizing the change and observed local/CI test results.
+

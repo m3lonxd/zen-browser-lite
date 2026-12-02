@@ -138,6 +138,7 @@ Your numbers will differ with your sites, extensions and hardware. The direction
 | [`tests/e2e_unloader.py`](./tests/e2e_unloader.py) | Starts the installed browser with five local pages on Linux, Windows and macOS. Checks that idle tabs are unloaded and that the selected, pinned and unsaved tabs are kept, and that the tier's prefs are live. |
 | [`tests/test_install.sh`](./tests/test_install.sh), [`test_install.ps1`](./tests/test_install.ps1), [`test_install_macos.sh`](./tests/test_install_macos.sh) | Install, in-place update, tier switch, profile option, refusing folders Zen Browser Lite did not create, uninstall that keeps profiles. On Windows each unpacking method (7-Zip, `tar.exe`, `7zr.exe`) is tested, plus browser registration. |
 | [`tools/check_prefs.py`](./tools/check_prefs.py) | Every pref Zen Browser Lite sets exists in the Zen build. |
+| [`python3 -m unittest discover -s tests -p 'test_*.py' -v`](./tests/) | Offline Python unit suites for preference/configuration integrity, installer dry-runs, benchmark helpers, asset generation, and unloader logic; no Zen tarball, network, or `xvfb-run` required. |
 
 CI runs them on Ubuntu, Windows and macOS for every change and every Monday against the newest Zen release.
 
@@ -164,3 +165,4 @@ Maintained by [m3lon (m3lonxd)](https://github.com/m3lonxd).
 ## More by m3lon
 
 [Computer Use Linux](https://github.com/m3lonxd/computer-use-linux) ([site](https://computeruselinux.vercel.app)) · [NexGuard](https://github.com/m3lonxd/nexguard) ([site](https://nexguard.duckdns.org)) · [MAD68 HE Studio](https://github.com/m3lonxd/mad68-linux) · [Colab LLM Launcher](https://github.com/m3lonxd/colab-llm-launcher) · [YouTube](https://www.youtube.com/@m3lonxd)
+
