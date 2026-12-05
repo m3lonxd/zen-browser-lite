@@ -1,0 +1,30 @@
+diff --git a/toolkit/components/contextualidentity/ContextualIdentityService.sys.mjs b/toolkit/components/contextualidentity/ContextualIdentityService.sys.mjs
+index 0a50f880ce768b4c2b544ad258c13f15972d6d0c..e086aa06357c151363731b06d190d5d413fff0a9 100644
+--- a/toolkit/components/contextualidentity/ContextualIdentityService.sys.mjs
++++ b/toolkit/components/contextualidentity/ContextualIdentityService.sys.mjs
+@@ -176,7 +176,7 @@ _ContextualIdentityService.prototype = {
+ 
+     const policyIdentities =
+       Services.policies?.getActivePolicies()?.Containers?.Default;
+-    const seed = policyIdentities?.map(
++    let seed = policyIdentities?.map(
+       identity =>
+         new lazy.DefaultIdentity({
+           icon: this._icon(identity.icon),
+@@ -184,6 +184,16 @@ _ContextualIdentityService.prototype = {
+           label: new lazy.ContainerLabel.Name({ name: identity.name }),
+         })
+     );
++    if (
++      !bytes &&
++      !seed &&
++      !Services.prefs.getBoolPref(
++        "zen.containers.create-default-identities",
++        true
++      )
++    ) {
++      seed = [];
++    }
+ 
+     try {
+       this._store = lazy.ContainersStore.init(bytes, seed, callback);

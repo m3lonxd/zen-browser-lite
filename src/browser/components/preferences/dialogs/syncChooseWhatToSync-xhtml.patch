@@ -1,0 +1,28 @@
+diff --git a/browser/components/preferences/dialogs/syncChooseWhatToSync.xhtml b/browser/components/preferences/dialogs/syncChooseWhatToSync.xhtml
+index 8e4858743b401a8a6b942781532b2298a1195958..0ec82f310914e91c126931b591f96d3edcb4fd94 100644
+--- a/browser/components/preferences/dialogs/syncChooseWhatToSync.xhtml
++++ b/browser/components/preferences/dialogs/syncChooseWhatToSync.xhtml
+@@ -27,6 +27,10 @@
+         rel="localization"
+         href="browser/preferences/preferences.ftl"
+       />
++      <html:link
++        rel="localization"
++        href="browser/preferences/zen-preferences.ftl"
++      />
+       <html:link rel="localization" href="toolkit/global/mozSupportLink.ftl" />
+     </linkset>
+     <script src="chrome://global/content/preferencesBindings.js" />
+@@ -88,6 +92,12 @@
+           preference="services.sync.engine.prefs"
+         />
+       </html:div>
++      <html:div class="sync-engine-workspaces">
++        <checkbox
++                data-l10n-id="sync-engine-workspaces"
++                preference="services.sync.engine.spaces"
++        />
++      </html:div>
+     </html:div>
+     <html:div id="syncCwtsMigrationNotificationContainer">
+       <html:moz-message-bar

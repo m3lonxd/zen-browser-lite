@@ -1,0 +1,12 @@
+policy:
+  - section:
+      - id: [platform]
+        block-list: ["Other"]
+        label:
+          # Make sure it's in sync with the dropdown in the issue template
+          - name: "platform: linux"
+            keys: ["Linux (AppImage)", "Linux (Flatpak)", "Linux (Tarball)"]
+          - name: "platform: macOS"
+            keys: ["macOS - aarch64", "macOS - Intel"]
+          - name: "platform: windows"
+            keys: ["Windows - x64", "Windows - aarch64"]

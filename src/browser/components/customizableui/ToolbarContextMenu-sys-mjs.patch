@@ -1,0 +1,36 @@
+diff --git a/browser/components/customizableui/ToolbarContextMenu.sys.mjs b/browser/components/customizableui/ToolbarContextMenu.sys.mjs
+index c87bd45858c9f10a64551cf5a5572c0ceb5507d0..6a7d19ca010a7b69411631bc87b00f7a3d213e49 100644
+--- a/browser/components/customizableui/ToolbarContextMenu.sys.mjs
++++ b/browser/components/customizableui/ToolbarContextMenu.sys.mjs
+@@ -184,8 +184,9 @@ export var ToolbarContextMenu = {
+ 
+     let showTabStripItems = toolbarItem?.id == "tabbrowser-tabs";
+     let isVerticalTabStripMenu =
+-      showTabStripItems && toolbarItem.parentElement.id == "vertical-tabs";
+-
++      showTabStripItems && toolbarItem.parentElement.id == "TabsToolbar-customization-target";
++    document.getElementById("zen-toolbar-context-set-profile-separator").hidden =
++      !isVerticalTabStripMenu || !window.gZenWorkspaces.shouldShowContainers;
+     if (aInsertPoint) {
+       aInsertPoint.hidden = isVerticalTabStripMenu;
+     }
+@@ -244,10 +245,7 @@ export var ToolbarContextMenu = {
+     // Show/hide sidebar and vertical tabs menu items
+     let sidebarRevampEnabled = Services.prefs.getBoolPref("sidebar.revamp");
+     let showSidebarActions =
+-      ["tabbrowser-tabs", "sidebar-button"].includes(toolbarItem?.id) ||
+-      toolbarItem?.localName == "toolbarspring" ||
+-      isTitlebarSpacer ||
+-      isMenuBarSpacer;
++      false;
+ 
+     let toggleVerticalTabsItem = document.getElementById(
+       "toolbar-context-toggle-vertical-tabs"
+@@ -268,6 +266,7 @@ export var ToolbarContextMenu = {
+     document.getElementById("sidebarRevampSeparator").hidden =
+       !showSidebarActions || isVerticalTabStripMenu;
+     document.getElementById("customizationMenuSeparator").hidden =
++        true ||
+       toolbarItem?.id == "tabbrowser-tabs" ||
+       (toolbarItem?.localName == "toolbarspring" &&
+         !CustomizationHandler.isCustomizing()) ||

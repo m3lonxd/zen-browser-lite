@@ -1,0 +1,32 @@
+diff --git a/browser/base/content/main-popupset.inc.xhtml b/browser/base/content/main-popupset.inc.xhtml
+index 6a85fbd76634702aaf9f362281b2c9c6e35feccd..38285964fb309473ffe6142d6f0d2d09d29918cc 100644
+--- a/browser/base/content/main-popupset.inc.xhtml
++++ b/browser/base/content/main-popupset.inc.xhtml
+@@ -394,6 +394,10 @@
+            hidden="true"
+            tabspecific="true"
+            aria-labelledby="editBookmarkPanelTitle">
++    <html:div id="zenEditBookmarkPanelFaviconContainer">
++      <html:img id="zenEditBookmarkPanelFavicon"/>
++    </html:div>
++    <vbox>
+       <box class="panel-header">
+         <html:h1>
+           <html:span id="editBookmarkPanelTitle"/>
+@@ -421,6 +425,7 @@
+           ></html:moz-button>
+         </html:moz-button-group>
+       </vbox>
++    </vbox>
+     </panel>
+   </html:template>
+ 
+@@ -1001,6 +1006,8 @@
+ 
+ #include popup-notifications.inc.xhtml
+ 
++#include zen-popupset.inc.xhtml
++
+ #include ../../components/customizableui/content/panelUI.inc.xhtml
+ #include ../../components/controlcenter/content/identityPanel.inc.xhtml
+ #include ../../components/controlcenter/content/permissionPanel.inc.xhtml

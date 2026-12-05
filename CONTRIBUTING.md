@@ -1,94 +1,125 @@
-# Contributing to Zen Browser Lite
+<!--
+   - This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/.
+   -->
 
-Thanks for contributing to Zen Browser Lite.
+# Contributing to Zen
 
-## Before You Contribute (Star Requirement)
+Thanks for wanting to help. This page covers how work gets filed, built and
+reviewed here. Please read our [Code of Conduct](./CODE_OF_CONDUCT.md) before
+contributing.
 
-Before requesting assignment on an issue or opening a pull request, please **star this repository** on GitHub.
+## Reporting something
 
-- **Claiming an issue:** Issue claims are verified against repository stargazers before assignment. Star the repo first, then comment on the issue with a brief summary of your approach.
-- **Pull requests:** External pull requests are automatically checked by [`.github/workflows/star-check.yml`](.github/workflows/star-check.yml) (`star-check`).
+- **A bug** goes in [Issues](https://github.com/zen-browser/desktop/issues/new/choose).
+  The form asks which component it affects, that answer puts the issue in the
+  matching milestone automatically, which is how the project tracks work per
+  area. Pick `Other` if nothing fits.
+- **An idea or feature request** goes in
+  [Discussions](https://github.com/zen-browser/desktop/discussions), not Issues.
 
-## Repository Layout
+Either one can be the thing a pull request references.
 
-- `src/autoconfig.js`, `src/zen-lite.cfg` — Firefox AutoConfig entrypoint and timed tab unloader (`zenLiteUnloader`)
-- `src/prefs/lite.js`, `src/prefs/max.js` — Default preference profiles for `lite` and `max`
-- `install.sh`, `install-macos.sh`, `install.ps1` — Linux, macOS, and Windows installers/uninstallers
-- `tests/` — Installer test suites (`test_install.sh`, `test_install_macos.sh`, `test_install.ps1`) and tab unloader E2E tests (`test_unloader.sh`, `e2e_unloader.py`)
-- `tools/` — Preference validator (`check_prefs.py`) and benchmark SVG generator (`render_assets.py`)
-- `bench/` — Memory benchmark runner (`measure.py`) and recorded results (`results.json`)
+## Local development setup
 
-## Running Tests Locally
+Before you set up your local development environment, **read our [Building Guidelines](https://docs.zen-browser.app/guides/building)**. Skipping them can lead to avoidable build errors.
 
-CI (`.github/workflows/check.yml`) validates every push to `main`, every pull request, and a weekly schedule against the latest official Zen Browser release.
+## Branch structure
 
-### 1. Shell Lint & Preference Checks (Linux)
+The repository is structured as follows:
 
-```bash
-bash -n install.sh install-macos.sh tests/*.sh
-shellcheck -S style install.sh install-macos.sh tests/*.sh
-python3 tools/check_prefs.py /path/to/unpacked/zen src/prefs/lite.js src/prefs/max.js
+```
+dev (main branch)
+ | |
+ | \--->-- stable (release branch)
+ |   ^
+ ^   |
+ |   \-<- Hotfix (hotfixes directly from stable)
+ |
+ \-<- (features branches)
 ```
 
-`tools/check_prefs.py` extracts pref names from `libxul.so`, default pref files, and both `omni.ja` archives to verify that every preference in `src/prefs/lite.js` and `src/prefs/max.js` exists in the target Zen build.
+The `dev` branch is the main branch of the repository, and it is the default branch for the repository. The `twilight` branch is the feature branch, and it is branched off from the `dev` branch. The `stable` branch is the release branch, and it is branched off from the `dev` branch.
 
-### 2. Linux Install & Unloader E2E Tests
+The `stable` branch may have hotfixes directly from the `stable` branch, and the `twilight` branch may have feature branches branched off from the `twilight` branch. This is done so that we can apply hotfixes like security patches directly to the `stable` branch without having to merge the changes from the `twilight` branch.
 
-Requires `tar`, `xz`, `sha256sum`, `python3`, and `xvfb-run` (for `test_unloader.sh`):
+## Pull requests
 
-```bash
-bash tests/test_install.sh /path/to/zen.linux-x86_64.tar.xz
-bash tests/test_unloader.sh /path/to/zen.linux-x86_64.tar.xz lite
-bash tests/test_unloader.sh /path/to/zen.linux-x86_64.tar.xz max
+### Title
+
+Title your pull request:
+
+```
+gh-<number>: short description of the change
 ```
 
-### 3. macOS Install & Unloader E2E Tests
+where `<number>` is the issue or discussion the change addresses:
 
-Requires a local `zen.macos-universal.dmg` disk image and `python3`:
-
-```bash
-/bin/bash tests/test_install_macos.sh /path/to/zen.macos-universal.dmg
-
-tmp_home="$(mktemp -d)"
-for tier in lite max; do
-  HOME="$tmp_home/$tier" /bin/bash install-macos.sh --zen-dmg /path/to/zen.macos-universal.dmg --tier "$tier"
-  app="$tmp_home/$tier/Applications/Zen Browser Lite.app"
-  python3 tests/e2e_unloader.py --cfg "$app/Contents/Resources/zen-lite.cfg" --exe "$app/Contents/MacOS/zen" --tier "$tier"
-done
+```
+gh-8309: Keep Essentials in place when moving them to a new window
+gh-16633: Add spring animation to the create new button
 ```
 
-### 4. Windows Install & Unloader E2E Tests
+This is enforced. A pull request whose title does not name a real issue or
+discussion, and which does not already link one from its body, gets a comment
+explaining why and is closed. Nothing is lost when that happens. Rename the
+pull request and reopen it, and the check passes. If the change genuinely has
+no report behind it, ask a maintainer to add the `skip-title-check` label.
 
-Run from Windows PowerShell 5.1+ with a local `zen.installer.exe`:
+When the title names an issue, `Closes #<number>` is appended to the body for
+you, so the issue closes on merge. Discussions cannot be closed by a pull
+request, so a `gh-<discussion>` title links nothing — that is expected.
 
-```powershell
-$env:ZENLITE_NO_SETTINGS = "1"
-.\tests\test_install.ps1 -ZenInstaller path\to\zen.installer.exe -Extractor 7z
-.\tests\test_install.ps1 -ZenInstaller path\to\zen.installer.exe -Extractor tar
-.\tests\test_install.ps1 -ZenInstaller path\to\zen.installer.exe -Extractor 7zr
+### Authorship
 
-foreach ($tier in @("lite", "max")) {
-  $p = Join-Path $env:TEMP "zl-$tier"
-  .\install.ps1 -ZenInstaller path\to\zen.installer.exe -Prefix $p -NoShortcut -Tier $tier
-  python tests\e2e_unloader.py --cfg "$p\zen-lite.cfg" --exe "$p\zen.exe" --tier $tier
-}
-```
+Commits must be authored by the people who wrote them. Do not credit an AI
+assistant as an author or co-author. No `Co-Authored-By:` line naming a model
+or tool, and no "generated with" footer in the commit message or the pull
+request description. Using an assistant while you work is fine, the person
+opening the pull request is the author, and is responsible for understanding
+and standing behind every line of it.
 
-## Running Benchmarks & Regenerating Assets
+### Before you open it
 
-`bench/measure.py` unpacks an official Linux Zen tarball, launches each variant (`stock`, `lite`, `max`) under `xvfb-run` against 7 websites, and sums `PSS + SwapPss` across all browser processes (`loaded` at 90s and `idle` at 240s with a 120s benchmark unloader timeout).
+- Branch from `dev`, and target `dev` unless you are fixing something on
+  `stable`. See [Branch structure](#branch-structure).
+- Keep a pull request to one issue. Several unrelated changes are harder to
+  review and impossible to revert cleanly.
+- Say how you tested it. If the change touches chrome JS or CSS, a mochitest
+  under `src/zen/tests/` is the strongest thing you can add.
+- Run `npm run lint` and `npm run typecheck`. Between them they cover most of
+  the [coding style](./docs/coding-style/README.md), which is Firefox's. Read
+  that for the rules a linter cannot check, and
+  [docs/typescript](./docs/typescript/README.md) for how type checking works
+  here.
 
-```bash
-python3 bench/measure.py /path/to/zen.linux-x86_64.tar.xz --rounds 3
-python3 tools/render_assets.py
-```
+## Slash commands
 
-`tools/render_assets.py` reads `bench/results.json` and regenerates `docs/assets/banner.svg` and `docs/assets/memory-chart.svg`.
+Comment these on an issue or pull request and a bot acts on them.
 
-## Conventions & Pull Request Guidelines
+| Command | Who can use it | What it does |
+| --- | --- | --- |
+| `/assign` | anyone | assigns you, so others know you are on it |
+| `/assign @user` | anyone | assigns someone who is a member, a collaborator, or has commented before |
+| `/unassign` | anyone | drops you |
+| `/cc @user` | anyone | asks them for a review, pull requests only |
+| `/needs info` | collaborators | waiting on the reporter; also `repro`, `logs`, `testing` |
+| `/kind <value>` | collaborators | `regression`, `cleanup`, `refactor`, `docs`, `test` |
+| `/area <value>` | collaborators | `build`, `ci`, `l10n`, `packaging`, `website` |
+| `/priority <value>` | collaborators | `low`, `medium`, `high`, `critical`, one at a time |
+| `/lifecycle <value>` | collaborators | `frozen`, `stale`, `rotten` |
+| `/stage <value>`, `/status <value>` | collaborators | `alpha`/`beta`/`stable`, and `in-progress`/`in-review` |
+| `/label <name>` | collaborators | adds one of the allowed flat labels |
+| `/help`, `/good-first-issue` | collaborators | marks it as open for newcomers |
+| `/milestone <title>` | collaborators | moves it to another component's milestone, matched exactly |
+| `/retitle <new title>` | collaborators | renames it |
+| `/close`, `/reopen` | collaborators, or the author | closes or reopens it |
+| `/lock <reason>` | collaborators | locks the thread |
+| `/lgtm`, `/approve` | members | records a review on a pull request |
+| `/hold`, `/unhold` | collaborators | blocks or unblocks merging |
+| `/retest`, `/test`, `/ok-to-test` | members | re-runs the checks on a pull request |
 
-- Keep `install-macos.sh` compatible with macOS `/bin/bash` (bash 3.2) and `install.ps1` compatible with Windows PowerShell 5.1 (`Set-StrictMode -Version 3`).
-- Keep `tests/e2e_unloader.py` limited to the Python standard library.
-- Keep `shellcheck -S style` clean across `install.sh`, `install-macos.sh`, and `tests/*.sh`.
-- Verify any changes to `src/prefs/*.js` against `tools/check_prefs.py` and keep `README.md` / `README.tr.md` documentation aligned with behavior and defaults.
-- Use focused branches and atomic pull requests summarizing the change and observed local/CI test results.
+Every command has a `/remove-` form where removal makes sense, such as
+`/remove-needs info` or `/remove-kind regression`. Commands are read from the
+start of a line, and one comment may carry several.

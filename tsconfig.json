@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "noEmit": true,
+    "target": "es2024",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": [
+      "dom",
+      "esnext"
+    ],
+    "allowJs": true,
+    "checkJs": false,
+    "strict": true,
+    "useUnknownInCatchVariables": false,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "src/zen/@types/**/*.d.ts",
+    "src/zen/**/*.mjs",
+    "src/zen/**/*.js"
+  ],
+  "exclude": [
+    "node_modules",
+    "engine",
+    ".surfer",
+    "src/zen/tests",
+    "src/zen/vendor"
+  ]
+}

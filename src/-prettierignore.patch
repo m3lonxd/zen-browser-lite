@@ -1,0 +1,20 @@
+diff --git a/.prettierignore b/.prettierignore
+index 12b35ace7a3e9273e5a9b6cb80dff60372d85e83..889c3a09e2c051ccb324393934e750967d1611a9 100644
+--- a/.prettierignore
++++ b/.prettierignore
+@@ -1808,3 +1808,15 @@ tools/ts/test/baselines/
+ try_task_config.json
+ xpcom/idl-parser/xpidl/fixtures/xpctest.d.json
+ **/package-lock.json
++
++
++*.bundle.min.js
++*.min.js
++*.min.mjs
++*.inc
++**/mochitests/**
++**/zen/tests/performance/**
++**/zen/tests/ui/color-tinting/**
++zen/tokens/tokens-studio.json
++*.svg
++
