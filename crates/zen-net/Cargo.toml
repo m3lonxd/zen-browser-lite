@@ -1,0 +1,21 @@
+[package]
+name = "zen-net"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+zen-adblock.workspace = true
+blitz-dom.workspace = true
+blitz-traits.workspace = true
+reqwest.workspace = true
+tokio.workspace = true
+url.workspace = true
+bytes.workspace = true
+data-url.workspace = true
+http.workspace = true
+thiserror.workspace = true
+tracing.workspace = true

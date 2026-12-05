@@ -1,0 +1,18 @@
+[package]
+name = "zen-js"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+boa_engine.workspace = true
+blitz-dom.workspace = true
+markup5ever.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+blitz-html.workspace = true
+blitz-traits.workspace = true
