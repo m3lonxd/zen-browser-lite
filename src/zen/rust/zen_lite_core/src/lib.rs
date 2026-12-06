@@ -6,6 +6,9 @@
 
 #![deny(unsafe_code)]
 
+pub mod boosts_accent_cache;
 pub mod boosts_color_filter;
+pub mod boosts_style;
 pub mod ffi;
+pub mod mouse_bounds;
 pub mod tab_unloader;

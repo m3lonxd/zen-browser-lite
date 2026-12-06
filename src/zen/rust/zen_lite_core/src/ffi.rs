@@ -6,9 +6,14 @@
 
 #![deny(unsafe_code)]
 
+use crate::boosts_accent_cache::{
+    cache_size, get_or_insert, is_cached, reset_cache, resolve_boost_color,
+};
 use crate::boosts_color_filter::{
     filter_color_channel, invert_color_channel, precompute_accent, rotate_accent, AccentOklab,
 };
+use crate::boosts_style::{build_accent_color, hue_of_color};
+use crate::mouse_bounds::is_pointer_within_bounds;
 use crate::tab_unloader::{read_self_memory_kb, should_unload_tab};
 
 // `#[allow(unsafe_code)]` is needed in rustc 1.95 solely for `#[no_mangle]`;
@@ -40,6 +45,94 @@ pub extern "C" fn zen_lite_filter_color(
 #[no_mangle]
 pub extern "C" fn zen_lite_invert_color(color: u32, channel_floor: u32) -> u32 {
     invert_color_channel(color, channel_floor)
+}
+
+#[allow(unsafe_code)]
+#[no_mangle]
+pub extern "C" fn zen_lite_resolve_boost_color(
+    color: u32,
+    accent_ns: u32,
+    complementary_rotation: f32,
+    invert_colors: bool,
+    channel_floor: u32,
+) -> u32 {
+    resolve_boost_color(
+        color,
+        accent_ns,
+        complementary_rotation,
+        invert_colors,
+        channel_floor,
+    )
+}
+
+#[allow(unsafe_code)]
+#[no_mangle]
+pub extern "C" fn zen_lite_accent_cache_size() -> usize {
+    cache_size()
+}
+
+#[allow(unsafe_code)]
+#[no_mangle]
+pub extern "C" fn zen_lite_accent_cache_reset() {
+    reset_cache();
+}
+
+#[allow(unsafe_code)]
+#[no_mangle]
+pub extern "C" fn zen_lite_accent_cache_contains(accent_ns: u32, rotation_deg: f32) -> bool {
+    is_cached(accent_ns, rotation_deg)
+}
+
+#[allow(unsafe_code)]
+#[no_mangle]
+pub extern "C" fn zen_lite_accent_cache_ensure(accent_ns: u32, rotation_deg: f32) {
+    let _ = get_or_insert(accent_ns, rotation_deg);
+}
+
+#[allow(unsafe_code)]
+#[no_mangle]
+pub extern "C" fn zen_lite_build_accent_color(
+    hue_deg: f32,
+    saturation: f32,
+    brightness: f32,
+    contrast: f32,
+) -> u32 {
+    build_accent_color(hue_deg, saturation, brightness, contrast)
+}
+
+#[allow(unsafe_code)]
+#[no_mangle]
+pub extern "C" fn zen_lite_hue_of_color(color: u32) -> f32 {
+    hue_of_color(color)
+}
+
+#[allow(unsafe_code)]
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "C" fn zen_lite_is_pointer_within_bounds(
+    point_x: f32,
+    point_y: f32,
+    desktop_to_device_scale: f32,
+    left: f32,
+    top: f32,
+    width: f32,
+    height: f32,
+    edge: u8,
+    max_edge_offset: f32,
+    default_scale: f32,
+) -> bool {
+    is_pointer_within_bounds(
+        point_x,
+        point_y,
+        desktop_to_device_scale,
+        left,
+        top,
+        width,
+        height,
+        edge,
+        max_edge_offset,
+        default_scale,
+    )
 }
 
 #[allow(unsafe_code)]
@@ -96,5 +189,37 @@ mod tests {
             );
             assert_eq!(zen_lite_invert_color(color, 15), inverted);
         }
+    }
+
+    #[test]
+    fn cache_style_bounds_and_unloader_ffi_exports_work() {
+        zen_lite_accent_cache_reset();
+        assert_eq!(zen_lite_accent_cache_size(), 4);
+        assert!(!zen_lite_accent_cache_contains(0xc828_50ff, 120.0));
+        zen_lite_accent_cache_ensure(0xc828_50ff, 120.0);
+        assert!(zen_lite_accent_cache_contains(0xc828_50ff, 120.0));
+
+        assert_eq!(
+            zen_lite_resolve_boost_color(0xffff_ffff, 0xc828_50ff, 120.0, true, 15),
+            zen_lite_invert_color(0xffbc_ff53, 15)
+        );
+        assert_eq!(
+            zen_lite_build_accent_color(120.0, 0.0, 4.0 / 9.0, 0.75),
+            0x3f00_ff00
+        );
+        assert!((zen_lite_hue_of_color(0xff00_ff00) - 120.0).abs() < 1e-6);
+
+        assert!(zen_lite_is_pointer_within_bounds(
+            85.0, 300.0, 1.0, 100.0, 200.0, 800.0, 600.0, 0, 20.0, 1.0
+        ));
+        assert!(!zen_lite_is_pointer_within_bounds(
+            79.0, 300.0, 1.0, 100.0, 200.0, 800.0, 600.0, 0, 20.0, 1.0
+        ));
+
+        assert!(zen_lite_should_unload_tab(0, 600_000, 600_000, false));
+        assert!(!zen_lite_should_unload_tab(1 << 12, 600_000, 600_000, true));
+        assert!(!zen_lite_should_unload_tab(1 << 13, 600_000, 600_000, true));
+        let _ = zen_lite_get_process_pss_kb();
+        let _ = zen_lite_get_process_rss_kb();
     }
 }

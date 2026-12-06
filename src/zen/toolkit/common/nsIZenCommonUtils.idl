@@ -49,4 +49,17 @@ interface nsIZenCommonUtils : nsISupports {
    * it is not known, as on Wayland.
    */
   boolean getPointerPosition(out long x, out long y);
+  /*
+   * @brief Evaluate ZenLite background tab unload safety and idle threshold in Rust.
+   */
+  boolean shouldUnloadTab(in uint32_t flags, in uint64_t idleMs,
+                          in uint64_t thresholdMs, in boolean includePinned);
+  /*
+   * @brief Current process proportional set size (PSS) in KiB via Rust.
+   */
+  uint64_t getProcessPssKb();
+  /*
+   * @brief Current process resident set size (RSS) in KiB via Rust.
+   */
+  uint64_t getProcessRssKb();
 };

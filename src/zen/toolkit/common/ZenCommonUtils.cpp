@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ZenCommonUtils.h"
+#include "ZenLiteRuntimeFFI.h"
 #include "ZenShareInternal.h"
 
 #include "nsGlobalWindowOuter.h"
@@ -86,6 +87,27 @@ ZenCommonUtils::GetPointerPosition(int32_t* aX, int32_t* aY, bool* aResult) {
   *aX = 0;
   *aY = 0;
   *aResult = GetPointerPositionInternal(aX, aY);
+  return NS_OK;
+}
+
+NS_IMETHODIMP
+ZenCommonUtils::ShouldUnloadTab(uint32_t aFlags, uint64_t aIdleMs,
+                                uint64_t aThresholdMs, bool aIncludePinned,
+                                bool* aResult) {
+  *aResult = zen_lite_should_unload_tab(aFlags, aIdleMs, aThresholdMs,
+                                        aIncludePinned);
+  return NS_OK;
+}
+
+NS_IMETHODIMP
+ZenCommonUtils::GetProcessPssKb(uint64_t* aResult) {
+  *aResult = zen_lite_get_process_pss_kb();
+  return NS_OK;
+}
+
+NS_IMETHODIMP
+ZenCommonUtils::GetProcessRssKb(uint64_t* aResult) {
+  *aResult = zen_lite_get_process_rss_kb();
   return NS_OK;
 }
 

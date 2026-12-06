@@ -9,6 +9,7 @@
 
 #include "mozilla/Services.h"
 #include "mozilla/WidgetUtils.h"
+#include "mozilla/ZenLiteRuntimeFFI.h"
 #include "nsIObserverService.h"
 #include "nsIWidget.h"
 #include "nsThreadUtils.h"
@@ -197,34 +198,13 @@ bool ZenMouseTracker::IsPointerWithinBounds(const TrackedWindow& aTracked,
                                             const mozilla::DesktopPoint& aPoint,
                                             nsIWidget* aWidget) {
   const auto scale = aWidget->GetDesktopToDeviceScale();
-  const float x = aPoint.x * scale.scale;
-  const float y = aPoint.y * scale.scale;
-
   const auto origin = aWidget->WidgetToScreenOffset();
   const auto size = aWidget->GetClientSize();
-  const float left = origin.x;
-  const float top = origin.y;
-  const float right = left + size.width;
-  const float bottom = top + size.height;
-
-  if (x >= left && x <= right && y >= top && y <= bottom) {
-    // Back inside the window; the in-window hover logic owns this case
-    return true;
-  }
-
-  const float maxOffset =
-      aTracked.mMaxEdgeOffset * float(aWidget->GetDefaultScale().scale);
-  switch (aTracked.mEdge) {
-    case TrackedEdge::Left:
-      return x >= left - maxOffset && x < left && y >= top && y <= bottom;
-    case TrackedEdge::Right:
-      return x > right && x <= right + maxOffset && y >= top && y <= bottom;
-    case TrackedEdge::Top:
-      return y >= top - maxOffset && y < top && x >= left && x <= right;
-    case TrackedEdge::Bottom:
-      return y > bottom && y <= bottom + maxOffset && x >= left && x <= right;
-  }
-  return false;
+  return zen_lite_is_pointer_within_bounds(
+      aPoint.x, aPoint.y, scale.scale, static_cast<float>(origin.x),
+      static_cast<float>(origin.y), static_cast<float>(size.width),
+      static_cast<float>(size.height), static_cast<uint8_t>(aTracked.mEdge),
+      aTracked.mMaxEdgeOffset, float(aWidget->GetDefaultScale().scale));
 }
 
 NS_IMETHODIMP

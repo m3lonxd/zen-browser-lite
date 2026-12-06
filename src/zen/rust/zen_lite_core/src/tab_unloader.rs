@@ -18,6 +18,8 @@ pub const FLAG_PIP: u32 = 1 << 8;
 pub const FLAG_PINNED: u32 = 1 << 9;
 pub const FLAG_ESSENTIAL: u32 = 1 << 10;
 pub const FLAG_ACTIVE_DOCSHELL: u32 = 1 << 11;
+pub const FLAG_UNDISCARDABLE: u32 = 1 << 12;
+pub const FLAG_ZEN_MODE_ACTIVE: u32 = 1 << 13;
 
 const ALWAYS_PROTECTED_MASK: u32 = FLAG_UNLOADED
     | FLAG_SELECTED
@@ -28,7 +30,9 @@ const ALWAYS_PROTECTED_MASK: u32 = FLAG_UNLOADED
     | FLAG_SOUND_PLAYING
     | FLAG_SHARING
     | FLAG_PIP
-    | FLAG_ACTIVE_DOCSHELL;
+    | FLAG_ACTIVE_DOCSHELL
+    | FLAG_UNDISCARDABLE
+    | FLAG_ZEN_MODE_ACTIVE;
 
 const PINNED_MASK: u32 = FLAG_PINNED | FLAG_ESSENTIAL;
 
@@ -110,6 +114,8 @@ mod tests {
             FLAG_SHARING,
             FLAG_PIP,
             FLAG_ACTIVE_DOCSHELL,
+            FLAG_UNDISCARDABLE,
+            FLAG_ZEN_MODE_ACTIVE,
         ];
         for flag in protected {
             assert!(!should_unload_tab(flag, 900_000, 600_000, true));

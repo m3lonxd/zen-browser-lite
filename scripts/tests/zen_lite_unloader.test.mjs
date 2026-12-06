@@ -3,12 +3,17 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 const source = new URL("../../src/zen/tabs/ZenLiteTabUnloader.sys.mjs", import.meta.url);
+const rustTabUnloaderPath = fileURLToPath(
+  new URL("../../src/zen/rust/zen_lite_core/src/tab_unloader.rs", import.meta.url)
+);
 let serial = 0;
 
-async function fixture(t) {
+async function fixture(t, { zenService } = {}) {
   t.mock.method(Date, "now", () => now);
   let now = 1_000, callback, quit;
   const prefs = new Map([["zenlite.unloader.after-seconds", 10]]);
@@ -26,6 +31,7 @@ async function fixture(t) {
       },
       wm: { getEnumerator: () => windows },
       obs: { addObserver(fn) { quit = fn; }, removeObserver() {} },
+      ...(zenService ? { zen: zenService } : {}),
     },
     Cc: { "@mozilla.org/timer;1": { createInstance: () => timer } },
     Ci: { nsITimer: { TYPE_ONE_SHOT: 0 } },
@@ -50,10 +56,10 @@ async function fixture(t) {
       }
     },
   };
-  const { ZenLiteTabUnloader } = await import(`${source.href}?fixture=${++serial}`);
+  const { ZenLiteTabUnloader, TAB_FLAGS } = await import(`${source.href}?fixture=${++serial}`);
   ZenLiteTabUnloader.init();
   return {
-    prefs, calls, win,
+    prefs, calls, win, ZenLiteTabUnloader, TAB_FLAGS,
     add(name, props = {}, attrs = []) {
       const tab = {
         name, linkedPanel: "panel", isConnected: true, ownerGlobal: win,
@@ -127,4 +133,56 @@ test("a pending flush cannot overlap another sweep or discard during shutdown", 
   await sweeping;
   assert.equal(f.hasTimer(), false);
   assert.deepEqual(f.calls, ["flush:pending-flush"]);
+});
+
+test("delegates unload decisions and process memory metrics to Services.zen when present", async t => {
+  const zenCalls = [];
+  const f = await fixture(t, {
+    zenService: {
+      shouldUnloadTab(flags, idleMs, thresholdMs, includePinned) {
+        zenCalls.push({ flags, idleMs, thresholdMs, includePinned });
+        return flags === 0 && idleMs >= thresholdMs;
+      },
+      getProcessPssKb: () => 42_500,
+      getProcessRssKb: () => 98_200,
+    },
+  });
+  f.add("idle-candidate");
+  f.add("pinned-candidate", { pinned: true });
+  await f.tick();
+  await f.tick(10_000);
+  assert.ok(zenCalls.length >= 2);
+  assert.deepEqual(zenCalls[0], {
+    flags: 0,
+    idleMs: 0,
+    thresholdMs: 10_000,
+    includePinned: false,
+  });
+  assert.deepEqual(zenCalls[1], {
+    flags: f.TAB_FLAGS.PINNED,
+    idleMs: 0,
+    thresholdMs: 10_000,
+    includePinned: false,
+  });
+  assert.ok(
+    zenCalls.some(
+      call => call.flags === 0 && call.idleMs === 10_000 && call.thresholdMs === 10_000 && call.includePinned === false
+    )
+  );
+  assert.deepEqual(f.calls, ["flush:idle-candidate", "discard:idle-candidate"]);
+  assert.deepEqual(f.ZenLiteTabUnloader.getProcessMemoryKb(), {
+    pssKb: 42_500,
+    rssKb: 98_200,
+  });
+});
+
+test("TAB_FLAGS bit positions match tab_unloader.rs FLAG_* constants", async t => {
+  const f = await fixture(t);
+  const rustSrc = fs.readFileSync(rustTabUnloaderPath, "utf8");
+  const rustFlags = {};
+  for (const match of rustSrc.matchAll(/pub const FLAG_([A-Z0-9_]+): u32 = 1 << (\d+);/g)) {
+    rustFlags[match[1]] = 1 << Number(match[2]);
+  }
+  assert.deepEqual(f.TAB_FLAGS, rustFlags);
+  assert.equal(Object.keys(f.TAB_FLAGS).length, 14);
 });

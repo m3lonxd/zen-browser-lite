@@ -36,83 +36,6 @@ namespace zen {
 namespace {
 
 /**
- * @brief Precomputes the Oklab values for a given accent color via Rust
- * (`zen_lite_core::boosts_color_filter::precompute_accent`).
- */
-ZEN_HOT_FUNCTION
-inline static auto zenPrecomputeAccent(nscolor aAccentColor) {
-  return zen_lite_precompute_accent(aAccentColor);
-}
-
-/**
- * @brief Derives the complementary accent by rotating its hue in the Oklab
- * a/b plane via Rust (`zen_lite_core::boosts_color_filter::rotate_accent`).
- */
-ZEN_HOT_FUNCTION
-inline static nsZenAccentOklab zenRotateAccent(const nsZenAccentOklab& aBase,
-                                               float aRotationDeg) {
-  return zen_lite_rotate_accent(aBase, aRotationDeg);
-}
-
-/**
- * @brief Small round-robin cache of precomputed accents. Painting several
- * boosted tabs with different accents interleaved would otherwise recompute
- * the Oklab base accent (with cbrt) and the rotated complementary accent on
- * every single color. Keyed by the accent nscolor and the complementary hue
- * rotation. Main-thread only (same threading assumption as the per-color
- * paint path it serves).
- */
-struct AccentCacheEntry {
-  nscolor accentNS = 0;
-  float rotationDeg = 0.0f;
-  bool valid = false;
-  nsZenAccentOklab accent{};
-  nsZenAccentOklab complementary{};
-};
-
-static constexpr size_t kAccentCacheSize = 4;
-static AccentCacheEntry sAccentCache[kAccentCacheSize];
-static size_t sAccentCacheNext = 0;
-
-ZEN_HOT_FUNCTION
-static const AccentCacheEntry& GetCachedAccent(nscolor aAccentNS,
-                                               float aRotationDeg) {
-  for (const auto& entry : sAccentCache) {
-    if (entry.valid && entry.accentNS == aAccentNS &&
-        entry.rotationDeg == aRotationDeg) {
-      return entry;
-    }
-  }
-  AccentCacheEntry& slot = sAccentCache[sAccentCacheNext];
-  sAccentCacheNext = (sAccentCacheNext + 1) % kAccentCacheSize;
-  slot.accentNS = aAccentNS;
-  slot.rotationDeg = aRotationDeg;
-  slot.accent = zenPrecomputeAccent(aAccentNS);
-  slot.complementary = zenRotateAccent(slot.accent, aRotationDeg);
-  slot.valid = true;
-  return slot;
-}
-
-/**
- * @brief Applies a duotone Oklab color filter via Rust
- * (`zen_lite_core::boosts_color_filter::filter_color_channel`).
- */
-[[nodiscard]] ZEN_HOT_FUNCTION static inline nscolor zenFilterColorChannel(
-    nscolor aOriginalColor, const nsZenAccentOklab& aAccent,
-    const nsZenAccentOklab& aComplementary) {
-  return zen_lite_filter_color(aOriginalColor, aAccent, aComplementary);
-}
-
-/**
- * @brief Inverts a color with luminance preservation and channel floor via Rust
- * (`zen_lite_core::boosts_color_filter::invert_color_channel`).
- */
-ZEN_HOT_FUNCTION
-inline static nscolor zenInvertColorChannel(nscolor aColor) {
-  return zen_lite_invert_color(aColor, INVERT_CHANNEL_FLOOR());
-}
-
-/**
  * @brief Whether the given frame belongs to anonymous content that boosts must
  * not touch (devtools highlighters, screenshots, the boosts overlays
  * themselves, and other native-anonymous UI such as scrollbars). A null frame
@@ -185,47 +108,34 @@ inline static void GetZenBoostsDataForFrame(const nsIFrame* aFrame,
 namespace detail {
 
 nsZenAccentOklab PrecomputeAccent(nscolor aAccentColor) {
-  return zenPrecomputeAccent(aAccentColor);
+  return zen_lite_precompute_accent(aAccentColor);
 }
 
 nsZenAccentOklab RotateAccent(const nsZenAccentOklab& aBase,
                               float aRotationDeg) {
-  return zenRotateAccent(aBase, aRotationDeg);
+  return zen_lite_rotate_accent(aBase, aRotationDeg);
 }
 
 nscolor FilterColorChannel(nscolor aOriginalColor,
                            const nsZenAccentOklab& aAccent,
                            const nsZenAccentOklab& aComplementary) {
-  return zenFilterColorChannel(aOriginalColor, aAccent, aComplementary);
+  return zen_lite_filter_color(aOriginalColor, aAccent, aComplementary);
 }
 
 nscolor InvertColorChannel(nscolor aColor) {
-  return zenInvertColorChannel(aColor);
+  return zen_lite_invert_color(aColor, INVERT_CHANNEL_FLOOR());
 }
 
-size_t AccentCacheSize() { return kAccentCacheSize; }
+size_t AccentCacheSize() { return zen_lite_accent_cache_size(); }
 
-void ResetAccentCache() {
-  for (auto& entry : sAccentCache) {
-    entry.valid = false;
-    entry.accentNS = 0;
-    entry.rotationDeg = 0.0f;
-  }
-  sAccentCacheNext = 0;
-}
+void ResetAccentCache() { zen_lite_accent_cache_reset(); }
 
 bool IsAccentCached(nscolor aAccentNS, float aRotationDeg) {
-  for (const auto& entry : sAccentCache) {
-    if (entry.valid && entry.accentNS == aAccentNS &&
-        entry.rotationDeg == aRotationDeg) {
-      return true;
-    }
-  }
-  return false;
+  return zen_lite_accent_cache_contains(aAccentNS, aRotationDeg);
 }
 
 void EnsureCachedAccent(nscolor aAccentNS, float aRotationDeg) {
-  (void)GetCachedAccent(aAccentNS, aRotationDeg);
+  zen_lite_accent_cache_ensure(aAccentNS, aRotationDeg);
 }
 
 }  // namespace detail
@@ -249,21 +159,11 @@ void EnsureCachedAccent(nscolor aAccentNS, float aRotationDeg) {
   bool invertColors = false;
   GetZenBoostsDataForFrame(aFrame, &accentNS, &complementaryRotation,
                            &invertColors);
-  if (accentNS) {
-    // Resolve (and cache) the base + complementary accent for this accent and
-    // complementary rotation. Apply a filter-like tint:
-    // - Preserve the original color's perceived luminance
-    // - Map hue/chroma toward the base or complementary accent depending on
-    //   the original color's lightness
-    // - Keep the original alpha
-    const AccentCacheEntry& cached =
-        GetCachedAccent(accentNS, complementaryRotation);
-    aColor = zenFilterColorChannel(aColor, cached.accent, cached.complementary);
+  if (!accentNS && !invertColors) {
+    return aColor;
   }
-  if (invertColors) {
-    aColor = zenInvertColorChannel(aColor);
-  }
-  return aColor;
+  return zen_lite_resolve_boost_color(aColor, accentNS, complementaryRotation,
+                                      invertColors, INVERT_CHANNEL_FLOOR());
 }
 
 }  // namespace zen

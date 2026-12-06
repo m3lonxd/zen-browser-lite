@@ -52,7 +52,15 @@ def verify(recovered):
         assert entries[package["name"]]["version"] == package["version"]
         assert package["name"] in entries[shared["package"]["name"]]["dependencies"]
         assert "extern crate zen_lite_core;" in (engine / TARGETS[2]).read_text()
-        for source in ("lib.rs", "ffi.rs", "boosts_color_filter.rs", "tab_unloader.rs"):
+        for source in (
+            "lib.rs",
+            "ffi.rs",
+            "boosts_accent_cache.rs",
+            "boosts_color_filter.rs",
+            "boosts_style.rs",
+            "mouse_bounds.rs",
+            "tab_unloader.rs",
+        ):
             assert (crate / "src" / source).read_bytes() == (SRC / CRATE / "src" / source).read_bytes()
 
 

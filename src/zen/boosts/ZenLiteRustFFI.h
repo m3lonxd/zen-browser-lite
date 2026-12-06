@@ -37,6 +37,17 @@ nscolor zen_lite_filter_color(nscolor aOriginalColor,
                               zen::nsZenAccentOklab aAccent,
                               zen::nsZenAccentOklab aComplementary);
 nscolor zen_lite_invert_color(nscolor aColor, uint32_t aChannelFloor);
+nscolor zen_lite_resolve_boost_color(nscolor aColor, nscolor aAccentNS,
+                                     float aComplementaryRotation,
+                                     bool aInvertColors,
+                                     uint32_t aChannelFloor);
+size_t zen_lite_accent_cache_size();
+void zen_lite_accent_cache_reset();
+bool zen_lite_accent_cache_contains(nscolor aAccentNS, float aRotationDeg);
+void zen_lite_accent_cache_ensure(nscolor aAccentNS, float aRotationDeg);
+nscolor zen_lite_build_accent_color(float aHueDeg, float aSaturation,
+                                    float aBrightness, float aContrast);
+float zen_lite_hue_of_color(nscolor aColor);
 }
 
 #endif  // mozilla_ZenLiteRustFFI_h_

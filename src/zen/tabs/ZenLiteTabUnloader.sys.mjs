@@ -38,28 +38,81 @@ let initialized = false;
 let stopped = false;
 let timer = null;
 
-function isProtected(tab, includePinned) {
+export const TAB_FLAGS = {
+  UNLOADED: 1 << 0,
+  SELECTED: 1 << 1,
+  CLOSING: 1 << 2,
+  GLANCE: 1 << 3,
+  EMPTY: 1 << 4,
+  BUSY: 1 << 5,
+  SOUND_PLAYING: 1 << 6,
+  SHARING: 1 << 7,
+  PIP: 1 << 8,
+  PINNED: 1 << 9,
+  ESSENTIAL: 1 << 10,
+  ACTIVE_DOCSHELL: 1 << 11,
+  UNDISCARDABLE: 1 << 12,
+  ZEN_MODE_ACTIVE: 1 << 13,
+};
+
+const ALWAYS_PROTECTED_MASK =
+  TAB_FLAGS.UNLOADED |
+  TAB_FLAGS.SELECTED |
+  TAB_FLAGS.CLOSING |
+  TAB_FLAGS.GLANCE |
+  TAB_FLAGS.EMPTY |
+  TAB_FLAGS.BUSY |
+  TAB_FLAGS.SOUND_PLAYING |
+  TAB_FLAGS.SHARING |
+  TAB_FLAGS.PIP |
+  TAB_FLAGS.ACTIVE_DOCSHELL |
+  TAB_FLAGS.UNDISCARDABLE |
+  TAB_FLAGS.ZEN_MODE_ACTIVE;
+
+const PINNED_MASK = TAB_FLAGS.PINNED | TAB_FLAGS.ESSENTIAL;
+
+export function computeTabFlags(tab) {
   const browser = tab.linkedBrowser;
-  return (
-    !tab.linkedPanel ||
-    tab.selected ||
-    tab.closing ||
-    tab.undiscardable ||
-    tab.hasAttribute("zen-glance-tab") ||
-    tab.hasAttribute("zen-empty-tab") ||
-    tab.hasAttribute("busy") ||
-    tab.hasAttribute("soundplaying") ||
-    tab.hasAttribute("sharing") ||
-    tab.hasAttribute("pictureinpicture") ||
-    (!includePinned && (tab.pinned || tab.hasAttribute("zen-essential"))) ||
-    !browser ||
-    browser.zenModeActive ||
-    browser.docShellIsActive
-  );
+  let flags = 0;
+  if (!tab.linkedPanel) flags |= TAB_FLAGS.UNLOADED;
+  if (tab.selected) flags |= TAB_FLAGS.SELECTED;
+  if (tab.closing) flags |= TAB_FLAGS.CLOSING;
+  if (tab.hasAttribute("zen-glance-tab")) flags |= TAB_FLAGS.GLANCE;
+  if (tab.hasAttribute("zen-empty-tab")) flags |= TAB_FLAGS.EMPTY;
+  if (tab.hasAttribute("busy")) flags |= TAB_FLAGS.BUSY;
+  if (tab.hasAttribute("soundplaying")) flags |= TAB_FLAGS.SOUND_PLAYING;
+  if (tab.hasAttribute("sharing")) flags |= TAB_FLAGS.SHARING;
+  if (tab.hasAttribute("pictureinpicture")) flags |= TAB_FLAGS.PIP;
+  if (tab.pinned) flags |= TAB_FLAGS.PINNED;
+  if (tab.hasAttribute("zen-essential")) flags |= TAB_FLAGS.ESSENTIAL;
+  if (browser?.docShellIsActive) flags |= TAB_FLAGS.ACTIVE_DOCSHELL;
+  if (tab.undiscardable) flags |= TAB_FLAGS.UNDISCARDABLE;
+  if (browser?.zenModeActive) flags |= TAB_FLAGS.ZEN_MODE_ACTIVE;
+  return flags;
 }
 
-function hasBeenIdle(tab, now, afterMs) {
-  return now - Math.max(tab.lastAccessed || 0, firstSeen.get(tab)) >= afterMs;
+function shouldUnloadTabJsFallback(flags, idleMs, thresholdMs, includePinned) {
+  if ((flags & ALWAYS_PROTECTED_MASK) !== 0) {
+    return false;
+  }
+  if (!includePinned && (flags & PINNED_MASK) !== 0) {
+    return false;
+  }
+  return idleMs >= thresholdMs;
+}
+
+export function shouldUnloadTab(tab, now, afterMs, includePinned) {
+  const browser = tab.linkedBrowser;
+  if (!browser) {
+    return false;
+  }
+  const flags = computeTabFlags(tab);
+  const seenAt = firstSeen.get(tab) ?? now;
+  const idleMs = Math.max(0, now - Math.max(tab.lastAccessed || 0, seenAt));
+  if (typeof Services.zen?.shouldUnloadTab === "function") {
+    return Services.zen.shouldUnloadTab(flags, idleMs, afterMs, includePinned);
+  }
+  return shouldUnloadTabJsFallback(flags, idleMs, afterMs, includePinned);
 }
 
 function idleThresholdMs() {
@@ -82,8 +135,7 @@ async function sweepWindow(win, now, afterMs, includePinned) {
     if (
       !tab.isConnected ||
       tab.ownerGlobal !== win ||
-      isProtected(tab, includePinned) ||
-      !hasBeenIdle(tab, now, afterMs)
+      !shouldUnloadTab(tab, now, afterMs, includePinned)
     ) {
       continue;
     }
@@ -103,8 +155,12 @@ async function sweepWindow(win, now, afterMs, includePinned) {
         tab.ownerGlobal !== win ||
         tab.linkedBrowser !== browser ||
         browser.browsingContext?.currentWindowGlobal !== windowGlobal ||
-        isProtected(tab, prefBool("include-pinned", false)) ||
-        !hasBeenIdle(tab, Date.now(), idleThresholdMs())
+        !shouldUnloadTab(
+          tab,
+          Date.now(),
+          idleThresholdMs(),
+          prefBool("include-pinned", false)
+        )
       ) {
         continue;
       }
@@ -160,5 +216,17 @@ export const ZenLiteTabUnloader = {
       } catch {}
     }, "quit-application-granted");
     schedule();
+  },
+  getProcessMemoryKb() {
+    if (
+      typeof Services.zen?.getProcessPssKb === "function" &&
+      typeof Services.zen?.getProcessRssKb === "function"
+    ) {
+      return {
+        pssKb: Number(Services.zen.getProcessPssKb()),
+        rssKb: Number(Services.zen.getProcessRssKb()),
+      };
+    }
+    return { pssKb: 0, rssKb: 0 };
   },
 };
