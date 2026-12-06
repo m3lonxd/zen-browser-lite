@@ -47,6 +47,7 @@ env:
   ZEN_DISABLE_LTO: "1"
   ZEN_GA_DISABLE_PGO: "1"
   MOZ_MAKE_FLAGS: "-j4"
+  SURFER_FORCE_CANDIDATE: "1"
 
 jobs:
   build-windows:
@@ -150,7 +151,6 @@ jobs:
           set -euo pipefail
           dos2unix configs/windows/mozconfig
           chmod -R +x ~/win-cross/vs2026 || true
-          SURFER_MOZCONFIG_ONLY=1 npx surfer build --skip-patch-check
           cd engine
           python3 ./mach --no-interactive bootstrap --application-choice=browser --no-system-changes
           cd ..
@@ -190,20 +190,29 @@ jobs:
           mkdir -p out-win
           if [[ "${{ github.event_name }}" == "push" || "${{ inputs.include_all_locales }}" == "true" ]]; then
             npm run package
-            cp dist/*.installer.exe "out-win/zen-lite-win-${{ matrix.arch }}-installer.exe" || true
-            PORTABLE_ZIP=$(find dist -maxdepth 1 -type f -name '*.zip' | head -n 1 || true)
-            if [[ -n "$PORTABLE_ZIP" ]]; then
-              cp "$PORTABLE_ZIP" "out-win/zen-lite-win-${{ matrix.arch }}-portable.zip"
+            INST_EXE=$(find dist -maxdepth 1 -type f -name '*.installer.exe' | head -n 1 || true)
+            PORTABLE_ZIP=$(find dist -maxdepth 1 -type f -name 'zen-*.zip' | head -n 1 || true)
+            if [[ -z "$INST_EXE" || ! -s "$INST_EXE" || -z "$PORTABLE_ZIP" || ! -s "$PORTABLE_ZIP" ]]; then
+              echo "Missing expected Windows package outputs in dist/" >&2
+              ls -la dist || true
+              exit 1
             fi
+            cp "$INST_EXE" "out-win/zen-lite-win-${{ matrix.arch }}-installer.exe"
+            cp "$PORTABLE_ZIP" "out-win/zen-lite-win-${{ matrix.arch }}-portable.zip"
           else
             cd engine
             ./mach package
             cd ..
             OBJ_DIST="engine/obj-${{ matrix.arch }}-pc-windows-msvc/dist"
             INST_EXE=$(find "$OBJ_DIST" -maxdepth 2 -type f -name '*.installer.exe' | head -n 1 || true)
-            PORT_ZIP=$(find "$OBJ_DIST" -maxdepth 1 -type f -name '*.zip' | head -n 1 || true)
-            [[ -n "$INST_EXE" ]] && cp "$INST_EXE" "out-win/zen-lite-win-${{ matrix.arch }}-installer.exe"
-            [[ -n "$PORT_ZIP" ]] && cp "$PORT_ZIP" "out-win/zen-lite-win-${{ matrix.arch }}-portable.zip"
+            PORTABLE_ZIP=$(find "$OBJ_DIST" -maxdepth 1 -type f -name 'zen-*.zip' | head -n 1 || true)
+            if [[ -z "$INST_EXE" || ! -s "$INST_EXE" || -z "$PORTABLE_ZIP" || ! -s "$PORTABLE_ZIP" ]]; then
+              echo "Missing expected Windows package outputs in $OBJ_DIST" >&2
+              ls -la "$OBJ_DIST" || true
+              exit 1
+            fi
+            cp "$INST_EXE" "out-win/zen-lite-win-${{ matrix.arch }}-installer.exe"
+            cp "$PORTABLE_ZIP" "out-win/zen-lite-win-${{ matrix.arch }}-portable.zip"
           fi
           cp scripts/launchers/zen-lite.ps1 scripts/launchers/install-windows.ps1 out-win/
           ls -lh out-win/
@@ -302,7 +311,6 @@ jobs:
           ZEN_CROSS_COMPILING: "1"
         run: |
           set -euo pipefail
-          SURFER_MOZCONFIG_ONLY=1 npx surfer build --skip-patch-check
           cd engine
           python3 ./mach --no-interactive bootstrap --application-choice=browser --no-system-changes
 
@@ -331,16 +339,20 @@ jobs:
           mkdir -p out-mac
           if [[ "${{ github.event_name }}" == "push" || "${{ inputs.include_all_locales }}" == "true" ]]; then
             npm run package
-            DMG_FILE=$(find dist -maxdepth 1 -type f -name '*.dmg' | head -n 1 || true)
+            SEARCH_DIR="dist"
           else
             cd engine
             ./mach package
             cd ..
-            DMG_FILE=$(find "engine/obj-${{ matrix.arch }}-apple-darwin/dist" -maxdepth 1 -type f -name '*.dmg' | head -n 1 || true)
+            SEARCH_DIR="engine/obj-${{ matrix.arch }}-apple-darwin/dist"
           fi
-          if [[ -n "${DMG_FILE:-}" ]]; then
-            cp "$DMG_FILE" "out-mac/zen-lite-macos-${{ matrix.arch }}.dmg"
+          DMG_FILE=$(find "$SEARCH_DIR" -maxdepth 1 -type f -name '*.dmg' | head -n 1 || true)
+          if [[ -z "${DMG_FILE:-}" || ! -s "$DMG_FILE" ]]; then
+            echo "Missing expected macOS .dmg output in $SEARCH_DIR" >&2
+            ls -la "$SEARCH_DIR" || true
+            exit 1
           fi
+          cp "$DMG_FILE" "out-mac/zen-lite-macos-${{ matrix.arch }}.dmg"
           cp scripts/launchers/install-macos.sh out-mac/
           ls -lh out-mac/
 
@@ -410,7 +422,6 @@ jobs:
           SURFER_PLATFORM: linux
         run: |
           set -euo pipefail
-          SURFER_MOZCONFIG_ONLY=1 npx surfer build --skip-patch-check
           cd engine
           python3 ./mach --no-interactive bootstrap --application-choice=browser --no-system-changes
 
@@ -439,17 +450,21 @@ jobs:
           mkdir -p out-linux
           if [[ "${{ github.event_name }}" == "push" || "${{ inputs.include_all_locales }}" == "true" ]]; then
             npm run package
-            TAR_FILE=$(find dist -maxdepth 1 -type f -name '*.tar.*' | head -n 1 || true)
+            SEARCH_DIR="dist"
           else
             cd engine
             ./mach package
             cd ..
-            TAR_FILE=$(find engine/obj-x86_64-pc-linux-gnu/dist -maxdepth 1 -type f -name '*.tar.*' | head -n 1 || true)
+            SEARCH_DIR="engine/obj-x86_64-pc-linux-gnu/dist"
           fi
-          if [[ -n "${TAR_FILE:-}" ]]; then
-            EXT="${TAR_FILE##*.tar.}"
-            cp "$TAR_FILE" "out-linux/zen-lite-linux-x86_64.tar.${EXT}"
+          TAR_FILE=$(find "$SEARCH_DIR" -maxdepth 1 -type f -name 'zen-*.tar.*' | head -n 1 || true)
+          if [[ -z "${TAR_FILE:-}" || ! -s "$TAR_FILE" ]]; then
+            echo "Missing expected Linux zen-*.tar.* output in $SEARCH_DIR" >&2
+            ls -la "$SEARCH_DIR" || true
+            exit 1
           fi
+          EXT="${TAR_FILE##*.tar.}"
+          cp "$TAR_FILE" "out-linux/zen-lite-linux-x86_64.tar.${EXT}"
           cp scripts/launchers/install-linux.sh out-linux/
           ls -lh out-linux/
 

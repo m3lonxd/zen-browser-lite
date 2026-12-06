@@ -17,9 +17,11 @@ if test "$ZEN_CROSS_COMPILING"; then
   CROSS_COMPILE=1
 
   if test "$SURFER_COMPAT" = "aarch64"; then
-    export WIN32_REDIST_DIR="$WINSYSROOT/VC/Redist/MSVC/14.51.36231/arm64/Microsoft.VC145.CRT"
+    _zen_redist=$(ls -d "$WINSYSROOT"/VC/Redist/MSVC/*/arm64/Microsoft.VC*.CRT 2>/dev/null | tail -n 1)
+    export WIN32_REDIST_DIR="${_zen_redist:-$WINSYSROOT/VC/Redist/MSVC/14.51.36231/arm64/Microsoft.VC145.CRT}"
   else
-    export WIN32_REDIST_DIR="$WINSYSROOT/VC/Redist/MSVC/14.51.36231/x64/Microsoft.VC145.CRT"
+    _zen_redist=$(ls -d "$WINSYSROOT"/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT 2>/dev/null | tail -n 1)
+    export WIN32_REDIST_DIR="${_zen_redist:-$WINSYSROOT/VC/Redist/MSVC/14.51.36231/x64/Microsoft.VC145.CRT}"
   fi
 fi
 
@@ -31,8 +33,10 @@ elif test "$SURFER_COMPAT" = "aarch64"; then
   ac_add_options --enable-eme=widevine
 
   # override LTO settings
-  export MOZ_LTO=cross,thin
-  ac_add_options --enable-lto=cross,thin
+  if ! test "$ZEN_DISABLE_LTO"; then
+    export MOZ_LTO=cross,thin
+    ac_add_options --enable-lto=cross,thin
+  fi
 fi
 
 if test "$ZEN_CROSS_COMPILING"; then
