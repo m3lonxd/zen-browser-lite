@@ -12,9 +12,12 @@
 
 **100% authentic [Zen Browser](https://github.com/zen-browser/desktop) interface, lighter memory footprint, and hot native modules ported to zero-dependency Rust.**
 
+[![Website](https://img.shields.io/badge/website-zenbrowserlite.vercel.app-E37664)](https://zenbrowserlite.vercel.app/)
 [![Zen Lite CI](https://github.com/m3lonxd/zen-browser-lite/actions/workflows/zen-lite-ci.yml/badge.svg)](https://github.com/m3lonxd/zen-browser-lite/actions/workflows/zen-lite-ci.yml)
 [![Cross-Platform Builds](https://github.com/m3lonxd/zen-browser-lite/actions/workflows/zen-lite-release.yml/badge.svg)](https://github.com/m3lonxd/zen-browser-lite/actions/workflows/zen-lite-release.yml)
 [![Latest Release](https://img.shields.io/github/v/release/m3lonxd/zen-browser-lite?color=E37664&label=release)](https://github.com/m3lonxd/zen-browser-lite/releases/latest)
+
+Live website & downloads: **[zenbrowserlite.vercel.app](https://zenbrowserlite.vercel.app/)**
 
 </div>
 

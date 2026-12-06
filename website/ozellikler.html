@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Özellikler — Zen Browser Lite Rust Çekirdeği ve Düşük Bellek Katmanı</title>
+  <meta name="description" content="zen_lite_core Rust modülleri, tokens-rs N-API derleyicisi, ZenLiteTabUnloader ve zen-lite-memory.yaml ayarlarının teknik detayları." />
+  <link rel="icon" type="image/svg+xml" href="assets/zen-logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script>
+    try {
+      const saved = localStorage.getItem("zen-lite-theme");
+      const pref = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", saved || pref);
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-row">
+      <a class="brand" href="./">
+        <img src="assets/zen-logo.svg" alt="Zen Browser logosu" width="28" height="28" />
+        <span>Zen Browser <span class="brand-lite">Lite</span></span>
+      </a>
+      <nav class="nav-links" aria-label="Ana menü">
+        <a href="ozellikler.html" aria-current="page">Özellikler</a>
+        <a href="olcum.html">Mimari &amp; Testler</a>
+        <a href="kurulum.html">Kurulum</a>
+        <a href="sss.html">Sık sorulanlar</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="nav-desktop-only btn btn-secondary btn-sm" href="https://github.com/m3lonxd/zen-browser-lite" target="_blank" rel="noopener">GitHub</a>
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Tema değiştir" title="Tema değiştir">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+        </button>
+        <a class="nav-desktop-only btn btn-primary btn-sm" href="kurulum.html">İndir →</a>
+        <button id="nav-toggle" class="icon-btn mobile-toggle" type="button" aria-label="Menüyü aç" aria-expanded="false" aria-controls="nav-drawer">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div id="nav-drawer" class="mobile-drawer">
+      <div class="mobile-drawer-links">
+        <a href="ozellikler.html" aria-current="page">Özellikler</a>
+        <a href="olcum.html">Mimari &amp; Testler</a>
+        <a href="kurulum.html">Kurulum</a>
+        <a href="sss.html">Sık sorulanlar</a>
+      </div>
+      <div class="mobile-drawer-actions">
+        <a class="btn btn-secondary btn-sm" href="https://github.com/m3lonxd/zen-browser-lite" target="_blank" rel="noopener">GitHub</a>
+        <a class="btn btn-primary btn-sm" href="kurulum.html">İndir →</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:24px;">
+      <div class="container">
+        <span class="pill-badge">
+          <span class="dot-coral" aria-hidden="true"></span>
+          <code>zen_lite_core</code> + <code>tokens-rs</code> + <code>ZenLiteTabUnloader</code>
+        </span>
+        <h1 class="hero-title">neyi değiştirdik, <em>neyi koruduk?</em></h1>
+        <p class="hero-deck">
+          Zen’in tüm görsel kimliği ve Gecko web uyumluluğu korunur. Arka plandaki sıcak C++/JS modülleri güvenli Rust’a taşınır, bellek tavanları varsayılan olarak sıkılaştırılır.
+        </p>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:16px;">
+      <div class="container">
+        <div class="aura-frame" style="margin-top:0;">
+          <div class="aura-frame-inner">
+            <img src="media/zen-lite-rust-core.gif" alt="C++ ve JS modüllerinin Rust zen_lite_core'a taşınma şeması" width="1200" height="620" />
+          </div>
+          <div class="aura-caption">
+            <span><code>#![forbid(unsafe_code)]</code> uygulama mantığı · 0 harici crate bağımlılığı</span>
+            <a href="https://github.com/m3lonxd/zen-browser-lite/tree/main/src/zen/rust/zen_lite_core" target="_blank" rel="noopener" style="text-decoration:underline;">Kaynağı GitHub'da Gör →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="kicker">Rust çekirdeği</div>
+          <h2 class="section-title">Doğrudan <code>libxul</code> içine derlenen modüller</h2>
+          <p class="section-lead">
+            Harici bir ikili ya da ikinci süreç açmak yerine <code>gkrust-shared</code> üzerinden doğrudan tarayıcı motoruna bağlanır.
+          </p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Eski Modül (Upstream)</th>
+                <th>Yeni Rust Modülü</th>
+                <th>Köprü / Arayüz</th>
+                <th>Görev</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>nsZenBoostsColorFilter.cpp</code></td>
+                <td><code>boosts_color_filter.rs</code> + <code>boosts_accent_cache.rs</code></td>
+                <td><code>extern "C"</code> (<code>ZenLiteRustFFI.h</code>)</td>
+                <td>Oklab duotone renk dönüşümü, akıllı ters çevirme ve 4 yuvalı thread-local vurgu önbelleği.</td>
+              </tr>
+              <tr>
+                <td><code>nsZenBoostsStyle.cpp</code></td>
+                <td><code>boosts_style.rs</code></td>
+                <td><code>extern "C"</code> (<code>ZenLiteRustFFI.h</code>)</td>
+                <td>HSL→RGB vurgu rengi paketleme ve RGB renk tonu (hue sextant) hesaplaması.</td>
+              </tr>
+              <tr>
+                <td><code>ZenMouseTracker.cpp</code></td>
+                <td><code>mouse_bounds.rs</code></td>
+                <td><code>extern "C"</code> (<code>ZenLiteRuntimeFFI.h</code>)</td>
+                <td>Compact mod kenar çubuğu için HiDPI ölçekli imleç sınır kontrolü.</td>
+              </tr>
+              <tr>
+                <td><code>ZenLiteTabUnloader.sys.mjs</code></td>
+                <td><code>tab_unloader.rs</code></td>
+                <td><code>Services.zen</code> XPIDL (<code>nsIZenCommonUtils.idl</code>)</td>
+                <td>14 koruma bayrağı karar mantığı ve Linux üzerinde <code>/proc/self/smaps_rollup</code> RSS/PSS ölçümü.</td>
+              </tr>
+              <tr>
+                <td><code>tokens.mjs</code></td>
+                <td><code>rust/tokens-rs</code> (N-API)</td>
+                <td>N-API / JS yedeği</td>
+                <td>Tasarım token derleyicisi; 203/203 kayıtlı girdi-çıktı doğrulaması.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="kicker">Düşük bellek profili</div>
+          <h2 class="section-title"><code>prefs/zen/zen-lite-memory.yaml</code> varsayılanları</h2>
+          <p class="section-lead">
+            Tüm ayarlar <code>about:config</code> üzerinden kullanıcı tarafından istenildiği an değiştirilebilir; Fission site izolasyonu açık kalır.
+          </p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tercih Adı</th>
+                <th>Değer</th>
+                <th>Kapsam</th>
+                <th>Etkisi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>dom.ipc.processPrelaunch.enabled</code></td>
+                <td class="num">false</td>
+                <td>Tüm sistemler</td>
+                <td>Henüz açılmamış sekmeler için önceden boş içerik süreci tutulmasını engeller.</td>
+              </tr>
+              <tr>
+                <td><code>dom.ipc.processCount.webIsolated</code></td>
+                <td class="num">1</td>
+                <td>Tüm sistemler</td>
+                <td>Fission site izolasyonunu koruyarak kaynak başına süreci tek ile sınırlar.</td>
+              </tr>
+              <tr>
+                <td><code>zenlite.unloader.enabled</code> / <code>after-seconds</code></td>
+                <td class="num">true · 600 sn</td>
+                <td>Tüm sistemler</td>
+                <td>10 dakika boyunca bakılmayan arka plan sekmelerini 60 saniyede bir denetleyip güvenle uyutur.</td>
+              </tr>
+              <tr>
+                <td><code>browser.tabs.unloadOnLowMemory</code></td>
+                <td class="num">true</td>
+                <td>Win / Linux / macOS</td>
+                <td>Bellek baskısında otomatik sekme boşaltmayı devreye alır (Win/Linux eşiği <code>512 MB</code>, Linux <code>%15</code>).</td>
+              </tr>
+              <tr>
+                <td><code>browser.cache.memory.capacity</code></td>
+                <td class="num">16384 KB</td>
+                <td>Tüm sistemler</td>
+                <td>RAM içi HTTP bellek önbelleğini 16 MB ile sınırlar.</td>
+              </tr>
+              <tr>
+                <td><code>image.mem.surfacecache.max_size_kb</code></td>
+                <td class="num">524288 KB</td>
+                <td>Tüm sistemler</td>
+                <td>Çözülmüş görsel yüzey önbelleği tavanını 512 MB'a çeker.</td>
+              </tr>
+              <tr>
+                <td><code>browser.sessionhistory.max_total_viewers</code></td>
+                <td class="num">2</td>
+                <td>Tüm sistemler</td>
+                <td>Geri/ileri (bfcache) önbelleğinde sekme başına tutulan sayfa sayısını 2'ye indirir.</td>
+              </tr>
+              <tr>
+                <td><code>browser.newtab.preload</code> / <code>network.prefetch-next</code> / <code>network.dns.disablePrefetch</code></td>
+                <td class="num">false / false / true</td>
+                <td>Tüm sistemler</td>
+                <td>Kullanılmayan yeni sekme ve bağlantı ön-yükleme ağ/bellek harcamalarını kapatır.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="grid-2" style="margin-top:22px;">
+          <article class="card">
+            <h3>14 Korumalı Sekme İnvariantı</h3>
+            <p>
+              <code>tab_unloader.rs</code> her kontrol turunda şu durumlardaki sekmeleri asla uyutmaz: seçili sekme, ses/video oynatan, Picture-in-Picture, ekran paylaşan, yüklenmekte olan (<code>busy</code>), Zen Glance, boş sekme, Zen modu aktif pencere, kapatılamaz işaretli sekmeler ve sabit/essential sekmeler (<code>include-pinned</code> kapalıyken).
+            </p>
+          </article>
+          <article class="card">
+            <h3>Önce Oturum Kaydı (Flush)</h3>
+            <p>
+              Uygun bulunan arka plan sekmesi zorla kapatılmaz. Önce <code>TabStateFlusher.flush()</code> ile durum diske alınır; bekleme sırasında kullanıcı sekmeye döner veya sayfa değişirse işlem iptal edilir.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <div class="brand" style="margin-bottom:10px;">
+            <img src="assets/zen-logo.svg" alt="Zen logosu" width="24" height="24" />
+            <span>Zen Browser <span class="brand-lite">Lite</span></span>
+          </div>
+          <p style="margin:0;">Zen Browser’ın resmî olmayan, açık kaynaklı ve sıfır telemetrili düşük bellek sürümü.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Sayfalar</h4>
+          <ul>
+            <li><a href="./">Ana sayfa</a></li>
+            <li><a href="ozellikler.html">Özellikler &amp; Rust</a></li>
+            <li><a href="olcum.html">Mimari &amp; Testler</a></li>
+            <li><a href="kurulum.html">Kurulum &amp; Paketler</a></li>
+            <li><a href="sss.html">Sık sorulanlar</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Depo &amp; Derlemeler</h4>
+          <ul>
+            <li><a href="https://github.com/m3lonxd/zen-browser-lite" target="_blank" rel="noopener">GitHub Deposu</a></li>
+            <li><a href="https://github.com/m3lonxd/zen-browser-lite/releases/tag/v1.25.1b-lite-202612061149" target="_blank" rel="noopener">Sürüm Paketleri</a></li>
+            <li><a href="https://github.com/m3lonxd/zen-browser-lite/blob/main/prefs/zen/zen-lite-memory.yaml" target="_blank" rel="noopener">zen-lite-memory.yaml</a></li>
+            <li><a href="https://github.com/m3lonxd/zen-browser-lite/blob/main/src/zen/tabs/ZenLiteTabUnloader.sys.mjs" target="_blank" rel="noopener">ZenLiteTabUnloader.sys.mjs</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Zen &amp; Lisans</h4>
+          <ul>
+            <li><a href="https://zen-browser.app/" target="_blank" rel="noopener">Resmî Zen Browser</a></li>
+            <li><a href="https://github.com/zen-browser/desktop" target="_blank" rel="noopener">zen-browser/desktop</a></li>
+            <li><a href="https://github.com/zen-browser/branding-archive" target="_blank" rel="noopener">branding-archive</a></li>
+            <li><a href="assets/ZEN-LOGO-NOTICE.txt">Logo Lisans Notu</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-legal">
+        <span>Kod: <a href="https://github.com/m3lonxd/zen-browser-lite/blob/main/LICENSE" target="_blank" rel="noopener">MPL-2.0</a> · Özgün Zen logosu: <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.tr" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>.</span>
+        <span>Zen Browser ekibiyle resmî bağı yoktur.</span>
+      </div>
+    </div>
+  </footer>
+  <script src="site.js" defer></script>
+</body>
+</html>
