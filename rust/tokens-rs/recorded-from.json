@@ -1,0 +1,27 @@
+{
+  "unit": "src/zen/tokens/",
+  "files": 31,
+  "fingerprint": "fd8094d0166e8672",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true
+  },
+  "cases": 203,
+  "cases_hash": "41c9c27a3b3858f1",
+  "coverage": {
+    "lines": 112,
+    "reached": 98,
+    "files": [
+      {
+        "file": "src/zen/tokens/tokens.mjs",
+        "lines": 112,
+        "reached": 98,
+        "missed": "42-43, 46-49, 51-54, 58-61"
+      }
+    ]
+  },
+  "generated": 203,
+  "dropped": 0,
+  "inapplicable": 0
+}

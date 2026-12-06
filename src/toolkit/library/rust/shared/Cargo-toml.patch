@@ -1,0 +1,11 @@
+diff --git a/toolkit/library/rust/shared/Cargo.toml b/toolkit/library/rust/shared/Cargo.toml
+--- a/toolkit/library/rust/shared/Cargo.toml
++++ b/toolkit/library/rust/shared/Cargo.toml
+@@ -133,6 +133,7 @@
+ gecko-trace = { path = "../../../components/gecko-trace" }
+ 
+ sitecategories = { path = "../../../components/sitecategories" }
++zen_lite_core = { path = "../../../../zen/rust/zen_lite_core" }
+ gkrust-uniffi-components = { path = "../../../components/uniffi-bindgen-gecko-js/components/", features = ["xpcom", "mozbuild"] }
+ 
+ [target.'cfg(any(target_os = "android", target_os = "macos", target_os = "ios", all(target_os = "windows", not(target_arch = "aarch64"))))'.dependencies]

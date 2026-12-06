@@ -1,0 +1,61 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+# Zen Browser Lite low-memory profile (ported from v1 lite.js).
+# All prefs are user-overridable defaults; Fission site isolation stays active.
+
+# --- Content processes -------------------------------------------------------
+- name: dom.ipc.processPrelaunch.enabled
+  value: false
+
+- name: dom.ipc.processCount.webIsolated
+  value: 1
+
+# --- Timed background tab unloader (ZenLiteTabUnloader.sys.mjs) --------------
+- name: zenlite.unloader.enabled
+  value: true
+
+- name: zenlite.unloader.after-seconds
+  value: 600
+
+- name: zenlite.unloader.check-seconds
+  value: 60
+
+- name: zenlite.unloader.include-pinned
+  value: false
+
+# --- Firefox low-memory unloader ---------------------------------------------
+- name: browser.tabs.unloadOnLowMemory
+  value: true
+
+- name: browser.low_commit_space_threshold_mb
+  value: 512
+  condition: "defined(XP_WIN) || defined(XP_LINUX)"
+
+- name: browser.low_commit_space_threshold_percent
+  value: 15
+  condition: "defined(XP_LINUX)"
+
+- name: browser.tabs.min_inactive_duration_before_unload
+  value: 300000
+
+# --- Memory & surface caches -------------------------------------------------
+- name: browser.cache.memory.capacity
+  value: 16384
+
+- name: image.mem.surfacecache.max_size_kb
+  value: 524288
+
+- name: browser.sessionhistory.max_total_viewers
+  value: 2
+
+# --- Speculative background work ---------------------------------------------
+- name: browser.newtab.preload
+  value: false
+
+- name: network.prefetch-next
+  value: false
+
+- name: network.dns.disablePrefetch
+  value: true

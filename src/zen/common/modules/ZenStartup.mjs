@@ -127,6 +127,15 @@ class ZenStartup {
       this.isReady = true;
       this.#initialized.resolve();
 
+      try {
+        const { ZenLiteTabUnloader } = ChromeUtils.importESModule(
+          "resource:///modules/zen/ZenLiteTabUnloader.sys.mjs"
+        );
+        ZenLiteTabUnloader.init();
+      } catch (e) {
+        console.error("ZenStartup: Failed to start ZenLiteTabUnloader", e);
+      }
+
       setTimeout(() => {
         // Wait for the natural PlacesToolbar rebuild before invalidating, so
         // the two async rebuilds don't interleave and duplicate bookmarks.

@@ -1,0 +1,44 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/zen/tokens/",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "tokens-rs",
+  "exports": [
+    {
+      "name": "mergeZenTokens",
+      "file": "src/zen/tokens/tokens.mjs",
+      "line": 98,
+      "params": [
+        {
+          "name": "tokensTable",
+          "ts_type": "Record<string, {name: string, value: unknown}[]>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "loadZenTokens",
+      "file": "src/zen/tokens/tokens.mjs",
+      "line": 34,
+      "reason": "uses `ZenToken`, a type the bridge cannot see through: a class or library type crosses as a plain JSON object"
+    },
+    {
+      "name": "cssValue",
+      "file": "src/zen/tokens/tokens.mjs",
+      "line": 85,
+      "reason": "uses `ZenToken`, a type the bridge cannot see through: a class or library type crosses as a plain JSON object"
+    }
+  ],
+  "messages": true
+}

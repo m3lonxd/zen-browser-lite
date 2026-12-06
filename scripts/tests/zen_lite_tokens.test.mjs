@@ -1,0 +1,72 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+import assert from "node:assert/strict";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import test from "node:test";
+
+const tokens = new URL("../../src/zen/tokens/tokens.mjs", import.meta.url);
+const wrapper = new URL("../../rust/tokens-rs/index.cjs", import.meta.url);
+
+test("relocatable token bridge falls back without a binary and passes the caller's directory to both wires", async t => {
+  const root = mkdtempSync(join(tmpdir(), "zen-lite-tokens-"));
+  const cwd = process.cwd();
+  const oldMode = process.env.RUST_ANYTHING_MODE;
+  const oldUnit = process.env.RUST_ANYTHING_UNIT_TOKENS;
+  const require = createRequire(import.meta.url);
+  const loadNative = require.extensions[".node"];
+  t.after(() => {
+    require.extensions[".node"] = loadNative;
+    process.chdir(cwd);
+    delete process.env.RUST_ANYTHING_MODE;
+    delete process.env.RUST_ANYTHING_UNIT_TOKENS;
+    if (oldMode !== undefined) process.env.RUST_ANYTHING_MODE = oldMode;
+    if (oldUnit !== undefined) process.env.RUST_ANYTHING_UNIT_TOKENS = oldUnit;
+    rmSync(root, { recursive: true });
+  });
+  const addonDir = join(root, "checkout with spaces", "rust", "tokens-rs");
+  const tokensDir = join(root, "checkout with spaces", "engine", "zen", "tokens");
+  const otherCwd = join(root, "unrelated");
+  const decoyDir = join(otherCwd, "src", "zen", "tokens");
+  for (const dir of [addonDir, tokensDir, decoyDir]) mkdirSync(dir, { recursive: true });
+  copyFileSync(wrapper, join(addonDir, "index.cjs"));
+  copyFileSync(tokens, join(tokensDir, "tokens.mjs"));
+  writeFileSync(join(tokensDir, "probe.tokens.json"), '{"space":{"--probe":{"value":"1px"}}}');
+  writeFileSync(join(decoyDir, "decoy.tokens.json"), '{"space":{"--decoy":{"value":"2px"}}}');
+  process.chdir(otherCwd);
+  delete process.env.RUST_ANYTHING_MODE;
+  delete process.env.RUST_ANYTHING_UNIT_TOKENS;
+  const source = pathToFileURL(join(tokensDir, "tokens.mjs")).href;
+  const { mergeZenTokens } = await import(`${source}?without-addon`);
+  assert.deepEqual(mergeZenTokens({ space: [] }), {
+    space: [{ name: "--probe", value: "1px" }],
+  });
+  process.env.RUST_ANYTHING_MODE = "new";
+  await assert.rejects(import(`${source}?required-addon`), { code: "MODULE_NOT_FOUND" });
+
+  // A JS stand-in for the N-API boundary, not a native/Rust parity test.
+  const addon = join(addonDir, "tokens_rs.node");
+  writeFileSync(addon, "");
+  const calls = [];
+  let result;
+  require.extensions[".node"] = (module, path) => {
+    assert.equal(path, addon);
+    module.exports = {
+      rustAnythingWireInit(_input, output, length) { result = output; length[1] = 1; },
+      mergeZenTokensWire(dir) { calls.push(["wire", dir]); result[0] = 3; return 1; },
+      mergeZenTokens(json, dir) { calls.push(["json", dir, JSON.parse(json)]); return "false"; },
+    };
+  };
+  const native = await import(`${source}?with-addon`);
+  assert.equal(native.mergeZenTokens({ space: [] }), true);
+  assert.equal(native.mergeZenTokens(new Set([1])), false);
+  assert.deepEqual(calls, [["wire", tokensDir], ["json", tokensDir, { $set: [1] }]]);
+  process.env.RUST_ANYTHING_MODE = "old";
+  const old = await import(`${source}?forced-js`);
+  assert.deepEqual(old.mergeZenTokens({ space: [] }), mergeZenTokens({ space: [] }));
+});

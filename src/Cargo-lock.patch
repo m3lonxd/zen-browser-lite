@@ -1,0 +1,22 @@
+diff --git a/Cargo.lock b/Cargo.lock
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -3130,6 +3130,7 @@
+  "win32_process_mitigations",
+  "wpf-gpu-raster",
+  "xdg_alerts",
+  "xpcom",
++ "zen_lite_core",
+  "zlib-rs",
+ ]
+@@ -9991,6 +9992,10 @@
+  "once_cell",
+  "winapi",
+ ]
+ 
++[[package]]
++name = "zen_lite_core"
++version = "0.1.0"
++
+ [[package]]
+ name = "zerocopy"

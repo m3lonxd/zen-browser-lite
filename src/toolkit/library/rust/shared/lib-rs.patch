@@ -1,0 +1,11 @@
+diff --git a/toolkit/library/rust/shared/lib.rs b/toolkit/library/rust/shared/lib.rs
+--- a/toolkit/library/rust/shared/lib.rs
++++ b/toolkit/library/rust/shared/lib.rs
+@@ -172,6 +172,7 @@
+ extern crate libz_rs_sys;
+ 
+ extern crate gecko_trace;
++extern crate zen_lite_core;
+ 
+ extern crate log;
+ use log::info;

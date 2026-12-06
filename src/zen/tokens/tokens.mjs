@@ -1,9 +1,29 @@
+// >>> rust-anything: tokens-rs is on. `rust-anything disable ../../../rust/tokens-rs` removes this block.
+if (
+  process.env.RUST_ANYTHING_MODE !== "old" &&
+  process.env.RUST_ANYTHING_UNIT_TOKENS !== "original"
+) {
+  try {
+    const require = createRequire(import.meta.url);
+    const { mergeZenTokens: mergeNative } = require(
+      "../../../rust/tokens-rs/index.cjs"
+    );
+    mergeZenTokens = tokensTable => mergeNative(tokensTable, TOKENS_DIR);
+  } catch (error) {
+    if (process.env.RUST_ANYTHING_MODE === "new") {
+      throw error;
+    }
+  }
+}
+// <<< rust-anything: tokens-rs
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join, relative, sep } from "node:path";
+import process from "node:process";
 
 export const TOKENS_DIR = import.meta.dirname;
 

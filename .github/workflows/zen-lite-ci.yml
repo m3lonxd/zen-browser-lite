@@ -1,0 +1,80 @@
+name: Zen Lite CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Verify (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          components: clippy, rustfmt
+
+      - name: Run zen_lite_core unit tests (offline & locked)
+        run: cargo test --offline --locked --manifest-path src/zen/rust/zen_lite_core/Cargo.toml
+
+      - name: Run zen_lite_core clippy (-D warnings)
+        run: cargo clippy --offline --locked --manifest-path src/zen/rust/zen_lite_core/Cargo.toml --all-targets -- -D warnings
+
+      - name: Check zen_lite_core formatting
+        run: cargo fmt --manifest-path src/zen/rust/zen_lite_core/Cargo.toml --check
+
+      - name: Check ffprefs builder crate
+        run: cargo check --manifest-path tools/ffprefs/Cargo.toml
+
+      - name: Run Zen Lite Node & cross-platform tests
+        run: node --test scripts/tests/zen_lite_unloader.test.mjs scripts/tests/zen_lite_tokens.test.mjs scripts/tests/zen_lite_cross_platform.test.mjs
+
+      - name: Verify design tokens build
+        run: npm run tokens -- --check
+
+  rust-cross-targets:
+    name: Rust Cross-Target Check (Win + macOS + Linux)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain with Windows & macOS targets
+        uses: dtolnay/rust-toolchain@master
+        with:
+          targets: x86_64-unknown-linux-gnu,x86_64-pc-windows-msvc,aarch64-pc-windows-msvc,aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Check zen_lite_core on all 5 desktop targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in \
+            x86_64-unknown-linux-gnu \
+            x86_64-pc-windows-msvc \
+            aarch64-pc-windows-msvc \
+            aarch64-apple-darwin \
+            x86_64-apple-darwin; do
+            echo "=== Checking $target ==="
+            cargo check --offline --locked --manifest-path src/zen/rust/zen_lite_core/Cargo.toml --target "$target"
+          done
