@@ -4,32 +4,85 @@
    - file, You can obtain one at http://mozilla.org/MPL/2.0/.
    -->
 
+<div align="center">
+
+<img src="docs/media/zen-lite-hero.gif" alt="Zen Browser Lite Hero Preview" width="100%" />
+
 # Zen Browser Lite
 
-Low-memory fork of [Zen Browser (`zen-browser/desktop`)](https://github.com/zen-browser/desktop) keeping the **100% authentic Zen Browser interface** while porting hot native modules to zero-dependency Rust and enabling an out-of-the-box low-memory runtime profile across **Linux**, **Windows (`.exe` / `.zip`)**, and **macOS (`.dmg`)**.
+**100% authentic [Zen Browser](https://github.com/zen-browser/desktop) interface, lighter memory footprint, and hot native modules ported to zero-dependency Rust.**
 
-## Key Changes Over Upstream Zen Browser
+[![Zen Lite CI](https://github.com/m3lonxd/zen-browser-lite/actions/workflows/zen-lite-ci.yml/badge.svg)](https://github.com/m3lonxd/zen-browser-lite/actions/workflows/zen-lite-ci.yml)
+[![Cross-Platform Builds](https://github.com/m3lonxd/zen-browser-lite/actions/workflows/zen-lite-release.yml/badge.svg)](https://github.com/m3lonxd/zen-browser-lite/actions/workflows/zen-lite-release.yml)
+[![Latest Release](https://img.shields.io/github/v/release/m3lonxd/zen-browser-lite?color=E37664&label=release)](https://github.com/m3lonxd/zen-browser-lite/releases/latest)
 
-1. **Zero-dependency Rust core linked into Gecko (`src/zen/rust/zen_lite_core`)**
-   - Ports the Zen Boosts Oklab duotone color filter & invert pipeline (`boosts_color_filter.rs`) out of `nsZenBoostsColorFilter.cpp` via `ZenLiteRustFFI.h` with `#![forbid(unsafe_code)]` on application logic and zero external crate dependencies.
-   - Adds tab-unloading policy + Linux `/proc/self/smaps_rollup` metrics (`tab_unloader.rs`, compiling cleanly across Linux, Windows, and macOS).
-   - Linked into `gkrust-shared` (`src/toolkit/library/rust/shared/`, `src/Cargo-lock.patch`).
-2. **Design token Rust NAPI port (`rust/tokens-rs`)**
-   - Ported `src/zen/tokens/tokens.mjs` (`mergeZenTokens`) with `rust-anything` (`203/203` exact recorded cases + held-out verification, automatic fallback to JS when the native addon is absent).
-3. **Low-Memory Layer (`prefs/zen/zen-lite-memory.yaml` + `ZenLiteTabUnloader.sys.mjs`)**
-   - Disables process prelaunch (`dom.ipc.processPrelaunch.enabled: false`) and caps site-isolated processes per origin (`dom.ipc.processCount.webIsolated: 1`).
-   - Enables background tab unloading (`ZenLiteTabUnloader.sys.mjs` timed sweeper + `browser.tabs.unloadOnLowMemory: true`) across Linux, Windows (`browser.low_commit_space_threshold_mb: 512`), and macOS while protecting pinned/essential/media/active/split-view tabs and flushing session state first.
-   - Limits HTTP memory cache (`16 MiB`), image surface cache (`512 MiB`), session history viewers (`2`), and background tab/DNS prefetching.
-4. **Cross-Platform Installers & Free GitHub Actions CI**
-   - Launchers that isolate Zen Browser Lite from a normal Zen install (`MOZ_APP_REMOTINGNAME=zen-lite` + separate profile) for [Windows](scripts/launchers/install-windows.ps1), [macOS](scripts/launchers/install-macos.sh), and [Linux](scripts/launchers/install-linux.sh).
-   - Multi-OS CI in [.github/workflows/zen-lite-ci.yml](.github/workflows/zen-lite-ci.yml) and cross-platform installer builds in [.github/workflows/zen-lite-release.yml](.github/workflows/zen-lite-release.yml).
+</div>
 
-## Verification
+---
 
-- Rust core tests & clippy (`zen_lite_core` across `x86_64-unknown-linux-gnu`, `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc`, `aarch64-apple-darwin`, `x86_64-apple-darwin`)
-- Gecko GTests (`./mach gtest "Zen*"` — 22/22 tests passed across `ZenBoostsStyle`, `ZenBoostsResolveStyleColor`, `ZenBoostsColorFilter`, `ZenBoostsAccentCache`)
-- Node tests (`scripts/tests/zen_lite_*.test.mjs`), `npm run tokens -- --check`, and `scripts/tests/zen_lite_import.py`
+## Downloads (`v1.25.1b-lite-202612061149`)
 
-## Upstream
+Pre-built cross-platform packages are published on [GitHub Releases](https://github.com/m3lonxd/zen-browser-lite/releases/tag/v1.25.1b-lite-202612061149):
 
-Based on [zen-browser/desktop](https://github.com/zen-browser/desktop) (`MPL-2.0`). Previous branches in this repository are preserved at `archive/zen-browser-lite-v1` and `archive/pure-rust-experiment`.
+| Platform | Architecture | Package | Isolated Launcher |
+| --- | --- | --- | --- |
+| Windows | `x86_64` | [zen-lite-win-x86_64-installer.exe](https://github.com/m3lonxd/zen-browser-lite/releases/download/v1.25.1b-lite-202612061149/zen-lite-win-x86_64-installer.exe) · [portable .zip](https://github.com/m3lonxd/zen-browser-lite/releases/download/v1.25.1b-lite-202612061149/zen-lite-win-x86_64-portable.zip) | [install-windows.ps1](scripts/launchers/install-windows.ps1) / [zen-lite.ps1](scripts/launchers/zen-lite.ps1) |
+| macOS | Apple Silicon (`aarch64`) | [zen-lite-macos-aarch64.dmg](https://github.com/m3lonxd/zen-browser-lite/releases/download/v1.25.1b-lite-202612061149/zen-lite-macos-aarch64.dmg) | [install-macos.sh](scripts/launchers/install-macos.sh) |
+| macOS | Intel (`x86_64`) | [zen-lite-macos-x86_64.dmg](https://github.com/m3lonxd/zen-browser-lite/releases/download/v1.25.1b-lite-202612061149/zen-lite-macos-x86_64.dmg) | [install-macos.sh](scripts/launchers/install-macos.sh) |
+| Linux | `x86_64` | [zen-lite-linux-x86_64.tar.xz](https://github.com/m3lonxd/zen-browser-lite/releases/download/v1.25.1b-lite-202612061149/zen-lite-linux-x86_64.tar.xz) | [install-linux.sh](scripts/launchers/install-linux.sh) |
+| Checksums | All | [SHA256SUMS.txt](https://github.com/m3lonxd/zen-browser-lite/releases/download/v1.25.1b-lite-202612061149/SHA256SUMS.txt) | — |
+
+---
+
+## Pure-Rust Core Linked Into Gecko (`zen_lite_core` + `tokens-rs`)
+
+<div align="center">
+<img src="docs/media/zen-lite-rust-core.gif" alt="Zen Lite Rust Architecture" width="100%" />
+</div>
+
+`zen_lite_core` compiles directly into Gecko `libxul` via `gkrust-shared` (`#![forbid(unsafe_code)]` on application logic, zero external crate dependencies):
+
+| Upstream C++ / JS Module | Ported Rust Implementation | Bridge |
+| --- | --- | --- |
+| [nsZenBoostsColorFilter.cpp](src/zen/boosts/nsZenBoostsColorFilter.cpp) | [boosts_color_filter.rs](src/zen/rust/zen_lite_core/src/boosts_color_filter.rs) · [boosts_accent_cache.rs](src/zen/rust/zen_lite_core/src/boosts_accent_cache.rs) (Oklab duotone filter, smart invert & 4-slot thread-local cache) | `extern "C"` ([ZenLiteRustFFI.h](src/zen/boosts/ZenLiteRustFFI.h)) |
+| [nsZenBoostsStyle.cpp](src/zen/boosts/nsZenBoostsStyle.cpp) | [boosts_style.rs](src/zen/rust/zen_lite_core/src/boosts_style.rs) (HSL-to-RGB accent packing & hue sextant extraction) | `extern "C"` ([ZenLiteRustFFI.h](src/zen/boosts/ZenLiteRustFFI.h)) |
+| [ZenMouseTracker.cpp](src/zen/compact-mode/ZenMouseTracker.cpp) | [mouse_bounds.rs](src/zen/rust/zen_lite_core/src/mouse_bounds.rs) (HiDPI compact-mode sidebar edge bounds geometry) | `extern "C"` ([ZenLiteRuntimeFFI.h](src/zen/toolkit/common/ZenLiteRuntimeFFI.h)) |
+| [ZenLiteTabUnloader.sys.mjs](src/zen/tabs/ZenLiteTabUnloader.sys.mjs) | [tab_unloader.rs](src/zen/rust/zen_lite_core/src/tab_unloader.rs) (14 safety bitflags & `/proc/self/smaps_rollup` metrics) | `Services.zen` XPIDL ([nsIZenCommonUtils.idl](src/zen/toolkit/common/nsIZenCommonUtils.idl) / [ZenCommonUtils.cpp](src/zen/toolkit/common/ZenCommonUtils.cpp)) |
+| [tokens.mjs](src/zen/tokens/tokens.mjs) | [rust/tokens-rs](rust/tokens-rs/src/lib.rs) (N-API design-token compiler, `203/203` exact cases + JS fallback) | N-API |
+
+---
+
+## Low-Memory Layer & Timed Safe Tab Unloader
+
+<div align="center">
+<img src="docs/media/zen-lite-memory.gif" alt="Zen Lite Low-Memory Tab Unloader" width="100%" />
+</div>
+
+Built-in defaults in [prefs/zen/zen-lite-memory.yaml](prefs/zen/zen-lite-memory.yaml) and [ZenLiteTabUnloader.sys.mjs](src/zen/tabs/ZenLiteTabUnloader.sys.mjs):
+
+- **Site-isolated process discipline:** Disables background content prelaunch (`dom.ipc.processPrelaunch.enabled: false`) and caps `dom.ipc.processCount.webIsolated` at `1` while keeping Fission site isolation active.
+- **Session-safe timed tab sleep:** Checks background tabs across all workspaces every `60s` (`zenlite.unloader.after-seconds: 600`), evaluates all 14 protection flags (`Services.zen.shouldUnloadTab`), and calls `TabStateFlusher.flush()` before a non-forced `discardBrowser`. Active, media-playing, PiP, screen-sharing, busy, Glance, essential, and pinned tabs remain protected.
+- **Low-memory pressure unloading & capped caches:** Enables `browser.tabs.unloadOnLowMemory: true` (`512 MB` Windows/Linux commit-space threshold, `15%` Linux threshold), caps `browser.cache.memory.capacity` at `16 MB`, `image.mem.surfacecache.max_size_kb` at `512 MB`, `browser.sessionhistory.max_total_viewers` at `2`, and turns off speculative tab/DNS prefetching.
+
+---
+
+## Side-by-Side Isolated Installation
+
+All three OS installers isolate `Zen Browser Lite` (`MOZ_APP_REMOTINGNAME=zen-lite` + a separate profile folder) so an existing Zen Browser installation stays untouched:
+
+- **Windows (PowerShell):** Extract the portable `.zip` or install via `.exe`, then run `.\scripts\launchers\install-windows.ps1` (launches with `-P zen-lite` / separate profile via `zen-lite.ps1`).
+- **macOS:** Open the matching `.dmg` (`aarch64` for Apple Silicon or `x86_64` for Intel) and run `./scripts/launchers/install-macos.sh`. For unsigned CI builds on first launch, right-click the app -> **Open** (or clear quarantine if prompted: `xattr -dr com.apple.quarantine "/Applications/Zen Browser Lite.app"`).
+- **Linux:** Extract `zen-lite-linux-x86_64.tar.xz` and run `./scripts/launchers/install-linux.sh` to create `~/.local/bin/zen-lite` and a desktop entry (`StartupWMClass=zen-lite`).
+
+---
+
+## Verification & Workflows
+
+- **Rust unit tests & Clippy:** `28/28` tests passing (`--offline --locked`, `0` clippy warnings with `-D warnings`), verified across all 5 targets (`x86_64-unknown-linux-gnu`, `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc`, `aarch64-apple-darwin`, `x86_64-apple-darwin`).
+- **Gecko GTests (C++ -> Rust FFI):** `22/22` tests passing across `ZenBoostsStyle`, `ZenBoostsResolveStyleColor`, `ZenBoostsColorFilter`, and `ZenBoostsAccentCache`.
+- **JS / Token / Import checks:** `10/10` Node tests in `scripts/tests/zen_lite_*.test.mjs`, `npm run tokens -- --check`, and `scripts/tests/zen_lite_import.py`.
+- **Free GitHub Actions Pipelines:** Multi-OS verification in [.github/workflows/zen-lite-ci.yml](.github/workflows/zen-lite-ci.yml) and cross-platform Windows/macOS/Linux release builds in [.github/workflows/zen-lite-release.yml](.github/workflows/zen-lite-release.yml).
+
+## Upstream & License
+
+Based on [zen-browser/desktop](https://github.com/zen-browser/desktop) (`MPL-2.0`). Earlier experiments in this repository are preserved at branches `archive/zen-browser-lite-v1` and `archive/pure-rust-experiment`.
