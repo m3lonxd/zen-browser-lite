@@ -356,12 +356,12 @@ jobs:
           cp scripts/launchers/install-macos.sh out-mac/
           ls -lh out-mac/
 
-      - name: Upload macOS artifacts
+      - name: Upload macOS artifacts (unsigned raw)
         uses: actions/upload-artifact@v4
         with:
-          name: zen-lite-macos-${{ matrix.arch }}
+          name: raw-macos-${{ matrix.arch }}
           path: out-mac/
-          retention-days: 14
+          retention-days: 1
 
   build-linux:
     name: Linux (x86_64) [.tar.xz]
@@ -475,9 +475,224 @@ jobs:
           path: out-linux/
           retention-days: 14
 
+  verify-windows:
+    name: Verify Windows (x86_64) [native launch]
+    needs: [build-windows]
+    if: ${{ needs.build-windows.result == 'success' }}
+    runs-on: windows-latest
+
+    steps:
+      - name: Download Windows artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: zen-lite-windows-x86_64
+          path: win-art
+
+      - name: Verify installer PE header, portable headless launch & shortcuts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          $inst = Get-Item "win-art\zen-lite-win-x86_64-installer.exe"
+          if ($inst.Length -le 50MB) {
+            throw "Installer unexpectedly small: $($inst.Length) bytes"
+          }
+          $instBytes = [System.IO.File]::ReadAllBytes($inst.FullName)
+          if ($instBytes[0] -ne 0x4D -or $instBytes[1] -ne 0x5A) {
+            throw "Installer missing MZ PE header"
+          }
+          Write-Host "Installer verified: $($inst.Name) ($([math]::Round($inst.Length / 1MB, 1)) MiB, PE MZ OK)"
+
+          New-Item -ItemType Directory -Force -Path "C:\zen-smoke\app", "C:\zen-smoke\prof" | Out-Null
+          Expand-Archive -Path "win-art\zen-lite-win-x86_64-portable.zip" -DestinationPath "C:\zen-smoke\app" -Force
+
+          $zenExe = (Get-ChildItem -Path "C:\zen-smoke\app" -Filter "zen.exe" -Recurse | Select-Object -First 1).FullName
+          if (-not $zenExe -or -not (Test-Path -LiteralPath $zenExe)) {
+            throw "zen.exe not found inside portable archive"
+          }
+          Write-Host "Located binary: $zenExe"
+
+          Set-Content -Path "C:\zen-smoke\smoke.html" -Value "<!doctype html><html><body><h1>Zen Lite Windows Smoke</h1></body></html>" -Encoding UTF8
+          $env:MOZ_HEADLESS = "1"
+          $proc = Start-Process -FilePath $zenExe `
+            -ArgumentList @("--headless", "--no-remote", "--profile", "C:\zen-smoke\prof", "--screenshot", "C:\zen-smoke\smoke.png", "file:///C:/zen-smoke/smoke.html") `
+            -PassThru -NoNewWindow
+          $null = $proc.Handle
+          if (-not $proc.WaitForExit(120000)) {
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+            throw "Timed out waiting for headless zen.exe screenshot"
+          }
+          if ($proc.ExitCode -ne 0) {
+            throw "zen.exe exited with code $($proc.ExitCode)"
+          }
+
+          $png = Get-Item "C:\zen-smoke\smoke.png" -ErrorAction Stop
+          if ($png.Length -le 100) {
+            throw "Headless screenshot too small: $($png.Length) bytes"
+          }
+          $pngBytes = [System.IO.File]::ReadAllBytes($png.FullName)
+          if ($pngBytes[0] -ne 0x89 -or $pngBytes[1] -ne 0x50 -or $pngBytes[2] -ne 0x4E -or $pngBytes[3] -ne 0x47) {
+            throw "smoke.png does not have PNG signature"
+          }
+          Write-Host "Headless PNG screenshot verified: $($png.Length) bytes"
+
+          & (Resolve-Path "win-art\install-windows.ps1").Path -ZenExe $zenExe
+          $installedLauncher = Join-Path $env:LOCALAPPDATA "Zen Browser Lite\zen-lite.ps1"
+          if (-not (Test-Path -LiteralPath $installedLauncher)) {
+            throw "Missing installed launcher: $installedLauncher"
+          }
+          $programsLnk = Join-Path ([Environment]::GetFolderPath("Programs")) "Zen Browser Lite.lnk"
+          $desktopLnk = Join-Path ([Environment]::GetFolderPath("Desktop")) "Zen Browser Lite.lnk"
+          if (-not (Test-Path -LiteralPath $programsLnk) -or -not (Test-Path -LiteralPath $desktopLnk)) {
+            throw "Missing created Windows shortcuts"
+          }
+          Write-Host "Windows launcher & shortcuts verified OK"
+
+  verify-macos:
+    name: Verify & Ad-Hoc Sign macOS (.dmg) [native arm64]
+    needs: [build-macos]
+    if: ${{ needs.build-macos.result == 'success' }}
+    runs-on: macos-latest
+
+    steps:
+      - name: Download raw macOS DMGs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: raw-macos-*
+
+      - name: Ad-hoc sign, verify Mach-O & native launch, and repack DMGs
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for ARCH in aarch64 x86_64; do
+            DMG_IN="raw-macos-${ARCH}/zen-lite-macos-${ARCH}.dmg"
+            test -s "$DMG_IN"
+
+            rm -rf /tmp/dmg-mount "/tmp/stage-${ARCH}" "/tmp/dmg-src-${ARCH}"
+            mkdir -p /tmp/dmg-mount "/tmp/stage-${ARCH}" "/tmp/dmg-src-${ARCH}" "out-mac-${ARCH}"
+
+            hdiutil attach -nobrowse -readonly -mountpoint /tmp/dmg-mount "$DMG_IN"
+            APP_SRC=$(find /tmp/dmg-mount -maxdepth 1 -type d -name '*.app' | head -n 1 || true)
+            if [[ -z "${APP_SRC:-}" || ! -d "$APP_SRC" ]]; then
+              ls -la /tmp/dmg-mount || true
+              hdiutil detach /tmp/dmg-mount -force || true
+              exit 1
+            fi
+            APP_NAME="$(basename "$APP_SRC")"
+            ditto "$APP_SRC" "/tmp/stage-${ARCH}/${APP_NAME}"
+            hdiutil detach /tmp/dmg-mount || hdiutil detach /tmp/dmg-mount -force
+
+            chmod -R u+w "/tmp/stage-${ARCH}/${APP_NAME}"
+            xattr -cr "/tmp/stage-${ARCH}/${APP_NAME}" || true
+            codesign --force --deep --sign - "/tmp/stage-${ARCH}/${APP_NAME}"
+            codesign --verify --deep --strict "/tmp/stage-${ARCH}/${APP_NAME}"
+            codesign -dvv "/tmp/stage-${ARCH}/${APP_NAME}" 2>&1 | head -n 20
+
+            BIN_PATH="/tmp/stage-${ARCH}/${APP_NAME}/Contents/MacOS/zen"
+            test -x "$BIN_PATH"
+            FILE_OUT="$(file "$BIN_PATH")"
+            echo "$ARCH binary info: $FILE_OUT"
+            if [[ "$ARCH" == "aarch64" ]]; then
+              echo "$FILE_OUT" | grep -qi "arm64"
+            else
+              echo "$FILE_OUT" | grep -qi "x86_64"
+            fi
+
+            if [[ "$ARCH" == "aarch64" ]]; then
+              "$BIN_PATH" --version
+              printf '<!doctype html><html><body><h1>Zen Lite macOS Smoke</h1></body></html>\n' > /tmp/smoke.html
+              rm -rf /tmp/zen-prof /tmp/smoke.png
+              mkdir -p /tmp/zen-prof
+              MOZ_HEADLESS=1 "$BIN_PATH" --headless --no-remote --profile /tmp/zen-prof --screenshot /tmp/smoke.png "file:///tmp/smoke.html"
+              python3 -c '
+          data = open("/tmp/smoke.png", "rb").read()
+          assert len(data) > 100 and data[:4] == b"\x89PNG", f"bad png: {len(data)}"
+          print(f"macOS arm64 headless PNG verified: {len(data)} bytes")
+          '
+              bash "raw-macos-aarch64/install-macos.sh" "/tmp/stage-aarch64/${APP_NAME}"
+              "$HOME/Applications/Zen Browser Lite.app/Contents/MacOS/zen-lite" --version
+            fi
+
+            ditto "/tmp/stage-${ARCH}/${APP_NAME}" "/tmp/dmg-src-${ARCH}/${APP_NAME}"
+            ln -s /Applications "/tmp/dmg-src-${ARCH}/Applications"
+            hdiutil create -volname "Zen Browser Lite" \
+              -srcfolder "/tmp/dmg-src-${ARCH}" \
+              -ov -format UDZO \
+              "out-mac-${ARCH}/zen-lite-macos-${ARCH}.dmg"
+            ls -lh "out-mac-${ARCH}/zen-lite-macos-${ARCH}.dmg"
+
+            if [[ "$ARCH" == "aarch64" ]]; then
+              cp "raw-macos-aarch64/install-macos.sh" "out-mac-${ARCH}/"
+            fi
+            rm -rf "/tmp/stage-${ARCH}" "/tmp/dmg-src-${ARCH}"
+          done
+
+      - name: Upload verified macOS aarch64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zen-lite-macos-aarch64
+          path: out-mac-aarch64/
+          retention-days: 14
+
+      - name: Upload verified macOS x86_64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zen-lite-macos-x86_64
+          path: out-mac-x86_64/
+          retention-days: 14
+
+  verify-linux:
+    name: Verify Linux (x86_64) [native launch]
+    needs: [build-linux]
+    if: ${{ needs.build-linux.result == 'success' }}
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Download Linux artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: zen-lite-linux-x86_64
+          path: linux-art
+
+      - name: Install runtime deps & verify headless launch + omni.ja + launcher
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y \
+            libgtk-3-dev libdbus-glib-1-dev libasound2-dev libxt-dev
+
+          rm -rf /tmp/zen-smoke
+          mkdir -p /tmp/zen-smoke/app /tmp/zen-smoke/prof
+          tar -xf linux-art/zen-lite-linux-x86_64.tar.xz -C /tmp/zen-smoke/app
+          ZEN_BIN=$(find /tmp/zen-smoke/app -type f -name 'zen' -executable | head -n 1 || true)
+          if [[ -z "${ZEN_BIN:-}" || ! -x "$ZEN_BIN" ]]; then
+            echo "Executable zen binary not found inside tar.xz" >&2
+            exit 1
+          fi
+          "$ZEN_BIN" --version
+
+          printf '<!doctype html><html><body><h1>Zen Lite Linux Smoke</h1></body></html>\n' > /tmp/zen-smoke/smoke.html
+          timeout 120 env MOZ_HEADLESS=1 "$ZEN_BIN" --headless --no-remote --profile /tmp/zen-smoke/prof --screenshot /tmp/zen-smoke/smoke.png "file:///tmp/zen-smoke/smoke.html"
+          python3 -c '
+          data = open("/tmp/zen-smoke/smoke.png", "rb").read()
+          assert len(data) > 100 and data[:4] == b"\x89PNG", f"bad png: {len(data)}"
+          print(f"Linux headless PNG verified: {len(data)} bytes")
+          '
+
+          BIN_DIR="$(dirname "$ZEN_BIN")"
+          if ! grep -aq "ZenLiteTabUnloader.sys.mjs" "$BIN_DIR/browser/omni.ja" 2>/dev/null \
+            && ! grep -aq "ZenLiteTabUnloader.sys.mjs" "$BIN_DIR/omni.ja" 2>/dev/null; then
+            echo "ZenLiteTabUnloader.sys.mjs missing from packaged omni.ja" >&2
+            exit 1
+          fi
+
+          bash linux-art/install-linux.sh "$ZEN_BIN"
+          "$HOME/.local/bin/zen-lite" --version
+
   publish-release:
     name: Publish GitHub Release
-    needs: [build-windows, build-macos, build-linux]
+    needs: [build-windows, build-macos, build-linux, verify-windows, verify-macos, verify-linux]
     if: ${{ always() && (github.event_name == 'push' || inputs.create_release == true) && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     runs-on: ubuntu-24.04
 
@@ -485,6 +700,7 @@ jobs:
       - name: Download built artifacts
         uses: actions/download-artifact@v4
         with:
+          pattern: zen-lite-*
           path: release-files
 
       - name: Prepare checksums and release tag
@@ -507,5 +723,5 @@ jobs:
           fi
           gh release create "$TAG" flat-release/* \
             --title "Zen Browser Lite $TAG" \
-            --notes "Cross-platform Zen Browser Lite build with authentic Zen UI, Rust core (zen_lite_core + tokens-rs), and low-memory runtime layer." \
+            --notes "Cross-platform Zen Browser Lite build with authentic Zen UI, expanded 6-module zero-dep Rust core (zen_lite_core + tokens-rs), live Services.zen XPIDL tab unloader & cross-platform process memory metrics, ad-hoc codesigned macOS DMGs, and native headless launch verification on Windows 11, Apple Silicon macOS, and Linux." \
             --repo "${{ github.repository }}"

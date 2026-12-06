@@ -18,6 +18,8 @@
 #  include "mozilla/WindowsVersion.h"
 #endif
 
+#include "nsMemoryReporterManager.h"
+
 namespace zen {
 
 // Use the macro to inject all of the definitions for nsISupports.
@@ -101,13 +103,36 @@ ZenCommonUtils::ShouldUnloadTab(uint32_t aFlags, uint64_t aIdleMs,
 
 NS_IMETHODIMP
 ZenCommonUtils::GetProcessPssKb(uint64_t* aResult) {
-  *aResult = zen_lite_get_process_pss_kb();
+  uint64_t pssKb = zen_lite_get_process_pss_kb();
+#if defined(XP_WIN)
+  if (pssKb == 0) {
+    int64_t bytes = nsMemoryReporterManager::ResidentUnique();
+    if (bytes > 0) {
+      pssKb = static_cast<uint64_t>(bytes) / 1024;
+    }
+  }
+#elif defined(XP_MACOSX)
+  if (pssKb == 0) {
+    int64_t bytes = nsMemoryReporterManager::PhysicalFootprint();
+    if (bytes > 0) {
+      pssKb = static_cast<uint64_t>(bytes) / 1024;
+    }
+  }
+#endif
+  *aResult = pssKb;
   return NS_OK;
 }
 
 NS_IMETHODIMP
 ZenCommonUtils::GetProcessRssKb(uint64_t* aResult) {
-  *aResult = zen_lite_get_process_rss_kb();
+  uint64_t rssKb = zen_lite_get_process_rss_kb();
+  if (rssKb == 0) {
+    int64_t bytes = nsMemoryReporterManager::ResidentFast();
+    if (bytes > 0) {
+      rssKb = static_cast<uint64_t>(bytes) / 1024;
+    }
+  }
+  *aResult = rssKb;
   return NS_OK;
 }
 
