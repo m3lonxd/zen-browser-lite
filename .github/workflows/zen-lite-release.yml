@@ -75,6 +75,8 @@ jobs:
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.95.0"
 
       - name: Add Windows Rust target
         run: rustup target add "${{ matrix.arch }}-pc-windows-msvc"
@@ -239,6 +241,8 @@ jobs:
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.95.0"
 
       - name: Add macOS Rust target
         run: rustup target add "${{ matrix.arch }}-apple-darwin"
@@ -369,6 +373,8 @@ jobs:
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.95.0"
 
       - name: Setup Git identity
         run: |
