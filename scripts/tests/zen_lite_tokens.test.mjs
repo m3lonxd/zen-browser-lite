@@ -3,7 +3,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,7 +14,7 @@ const tokens = new URL("../../src/zen/tokens/tokens.mjs", import.meta.url);
 const wrapper = new URL("../../rust/tokens-rs/index.cjs", import.meta.url);
 
 test("relocatable token bridge falls back without a binary and passes the caller's directory to both wires", async t => {
-  const root = mkdtempSync(join(tmpdir(), "zen-lite-tokens-"));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "zen-lite-tokens-")));
   const cwd = process.cwd();
   const oldMode = process.env.RUST_ANYTHING_MODE;
   const oldUnit = process.env.RUST_ANYTHING_UNIT_TOKENS;

@@ -8,3 +8,6 @@
 src/zen/tests/** linguist-language=C++
 
 *.patch text eol=lf
+*.css text eol=lf
+*.json text eol=lf
+*.sh text eol=lf
