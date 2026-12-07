@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Mimari &amp; Testler — Zen Browser Lite Doğrulama Sonuçları</title>
-  <meta name="description" content="Zen Browser Lite için 31 zen_lite_core Rust testi, 6 scripts-rs testi, 22 Gecko GTest, 16 Node testi ve Linux PSS/RSS bellek karşılaştırma sonuçları." />
+  <meta name="description" content="Zen Browser Lite için 31 zen_lite_core Rust testi, 6 scripts-rs testi, 22 Gecko GTest, 18 Node testi ve 16 sekmeli Linux PSS+SwapPss bellek karşılaştırma sonuçları." />
   <link rel="icon" type="image/svg+xml" href="assets/zen-logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -86,23 +86,23 @@
             </p>
           </article>
           <article class="card">
-            <div class="stat-value num">-24.1% PSS</div>
-            <h3>Linux Bellek Kıyaslaması</h3>
+            <div class="stat-value num">-43.7% RSS</div>
+            <h3>16 Sekmeli Bellek Kıyaslaması</h3>
             <p>
-              8 ayrı sekmede T=70s boşta + uyutucu sonrası Stock Zen <code>426.6 MiB</code> → Zen Lite <code>323.6 MiB</code> PSS (15 yerine 20 süreçten düşük, <code>-11.6%</code> RSS).
+              Tek pencerede 16 ayrı Fission sitesinde T=95s sonrasında Stock Zen <code>958.4 MiB</code> → Zen Lite <code>707.0 MiB</code> <code>PSS+SwapPss</code> (<code>-26.2%</code> toplam, süreç sayısı <code>26 → 13</code>).
             </p>
           </article>
           <article class="card">
-            <div class="stat-value num">22 + 16 + 1</div>
+            <div class="stat-value num">22 + 18 + 1</div>
             <h3>FFI GTest · Node · MAR</h3>
             <p>
-              <code>22/22</code> Gecko <code>libxul</code> GTest, <code>16/16</code> Node testi (Win/macOS/Linux) ve <code>1/1</code> imzalı MAR manifest doğrulaması.
+              <code>22/22</code> Gecko <code>libxul</code> GTest, <code>18/18</code> Node testi (Win/macOS/Linux) ve <code>1/1</code> imzalı MAR manifest doğrulaması.
             </p>
           </article>
         </div>
 
         <div class="notice" style="margin-top:22px;">
-          <strong>Gerçekçi bellek notu:</strong> Motor ve arayüz normal Zen / Firefox 162 ile aynı olduğundan boşta tek sekmeli başlangıç belleği normal Zen’e yakındır. Asıl kazanç çoklu sekmede süreç kısıtlaması (<code>webIsolated=1</code>, <code>keepProcessesAlive.*=0</code>), sıkı önbellek tavanları (<code>8 MB / 64 MB</code>), en fazla <code>4</code> canlı sekme ve <code>650 / 1000 MB</code> bütçeli 5 dakikalık uyutucu çalıştığında birikerek ortaya çıkar. (Eski v1 betikleri <code>archive/zen-browser-lite-v1</code> dalındadır.)
+          <strong>Gerçekçi bellek notu:</strong> Motor ve arayüz normal Zen / Firefox 162 ile aynı olduğundan boşta tek sekmeli başlangıç belleği normal Zen’e yakındır. T=95s ölçümü daha 5 dakikalık (<code>300 sn</code>) tam zamanlı uyutma dolmadan <code>max-live-tabs=4</code> LRU taramasıyla bile süreçleri yarıya (<code>26 → 13</code>) düşürür; 5 dakika sonrasında kalan arka plan sekmeleri de uyutulur. (Eski v1 betikleri <code>archive/zen-browser-lite-v1</code> dalındadır.)
         </div>
       </div>
     </section>
@@ -113,14 +113,14 @@
           <div class="kicker">Tekrarlanabilir Linux ölçümü</div>
           <h2 class="section-title">Stock Zen vs Zen Browser Lite bellek karşılaştırması</h2>
           <p class="section-lead">
-            <code>scripts/bench_memory_compare.py</code> tarafından 8 yerel <code>127.0.0.1</code> kaynağında (~2.000 DOM düğümü + SVG/Canvas + JS nesnesi) başsız Linux oturumlarında <code>/proc/&lt;pid&gt;/smaps_rollup</code> üzerinden doğrudan ölçüldü.
+            <code>scripts/bench_memory_compare.py</code> tarafından tek pencerede 16 ayrı yerel <code>127.0.0.1..16</code> Fission kaynağında (<code>8 MiB</code> JS yükü + ~2.000 DOM + SVG/Canvas) başsız Linux oturumlarında swap dahil <code>/proc/&lt;pid&gt;/smaps_rollup</code> (<code>PSS + SwapPss</code>) üzerinden doğrudan ölçüldü.
           </p>
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Anlık Görüntü (8 ayrı kaynak, headless)</th>
+                <th>Anlık Görüntü (16 Fission sitesi, 8 MiB/sekme, headless)</th>
                 <th>Stock Zen Varsayılanları</th>
                 <th>Zen Browser Lite Varsayılanları</th>
                 <th>Fark</th>
@@ -128,16 +128,16 @@
             </thead>
             <tbody>
               <tr>
-                <td><code>T=20s</code> yüklü (PSS / RSS / süreç)</td>
-                <td class="num">825.8 MiB / 2210.5 MiB (19)</td>
-                <td class="num">712.2 MiB / 1598.8 MiB (14)</td>
-                <td class="num"><strong>-13.8% PSS</strong> (-27.7% RSS)</td>
+                <td><code>T=25s</code> yüklü (<code>PSS+SwapPss</code> / RSS / süreç)</td>
+                <td class="num">1135.0 MiB (1014.0+120.9) / 3188.9 MiB (26)</td>
+                <td class="num">1102.6 MiB (1075.0+27.7) / 3028.0 MiB (24)</td>
+                <td class="num"><strong>-2.9% toplam</strong> (-5.0% RSS)</td>
               </tr>
               <tr>
-                <td><code>T=70s</code> boşta + uyutucu taraması (PSS / RSS / süreç)</td>
-                <td class="num">426.6 MiB / 702.2 MiB (20)</td>
-                <td class="num">323.6 MiB / 620.7 MiB (15)</td>
-                <td class="num"><strong>-24.1% PSS</strong> (-11.6% RSS)</td>
+                <td><code>T=95s</code> boşta + uyutucu taraması (<code>PSS+SwapPss</code> / RSS / süreç)</td>
+                <td class="num">958.4 MiB (740.5+217.9) / 2898.3 MiB (26)</td>
+                <td class="num">707.0 MiB (681.5+25.5) / 1631.1 MiB (13)</td>
+                <td class="num"><strong>-26.2% toplam</strong> (-43.7% RSS, <code>26 → 13</code> süreç)</td>
               </tr>
             </tbody>
           </table>
@@ -183,7 +183,7 @@
               <tr>
                 <td><code>node --test scripts/tests/zen_lite_*.test.mjs</code></td>
                 <td>Sekme uyutucu, <code>Services.zen</code> bit eşlemesi, N-API köprüleri, self-hosted updater &amp; platform kontrolleri</td>
-                <td class="num">16 / 16</td>
+                <td class="num">18 / 18</td>
                 <td><a href="https://github.com/m3lonxd/zen-browser-lite/tree/main/scripts/tests" target="_blank" rel="noopener"><code>scripts/tests</code></a></td>
               </tr>
               <tr>
@@ -225,7 +225,7 @@
 cargo clippy --manifest-path src/zen/rust/zen_lite_core/Cargo.toml --offline --locked --all-targets -- -D warnings &amp;&amp; \
 node --test scripts/tests/zen_lite_*.test.mjs &amp;&amp; \
 python3 -m unittest discover -s scripts/tests -p "test_*.py" -v &amp;&amp; \
-python3 scripts/bench_memory_compare.py --binary &lt;zen&gt;</code></pre>
+python3 scripts/bench_memory_compare.py --binary &lt;zen&gt; --tabs 16 --tab-mb 8 --loaded-at 25 --idle-at 95</code></pre>
         </div>
       </div>
     </section>

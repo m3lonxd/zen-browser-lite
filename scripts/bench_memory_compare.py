@@ -23,6 +23,10 @@ import time
 STOCK_USER_JS = """\
 user_pref("browser.shell.checkDefaultBrowser", false);
 user_pref("datareporting.policy.firstRunURL", "");
+user_pref("zen.welcome-screen.seen", true);
+user_pref("dom.disable_open_during_load", false);
+user_pref("dom.popup_maximum", 32);
+user_pref("browser.link.open_newwindow", 3);
 user_pref("dom.ipc.processPrelaunch.enabled", true);
 user_pref("dom.ipc.processCount.webIsolated", 4);
 user_pref("dom.ipc.keepProcessesAlive.web", 1);
@@ -43,10 +47,21 @@ user_pref("browser.tabs.unloadOnLowMemory", false);
 LITE_USER_JS = """\
 user_pref("browser.shell.checkDefaultBrowser", false);
 user_pref("datareporting.policy.firstRunURL", "");
+user_pref("zen.welcome-screen.seen", true);
+user_pref("dom.disable_open_during_load", false);
+user_pref("dom.popup_maximum", 32);
+user_pref("browser.link.open_newwindow", 3);
 """
 
 
-def make_page_html(tab_index: int) -> bytes:
+def make_page_html(
+    tab_index: int, tab_mb: int, extra_urls: list[str] | None = None
+) -> bytes:
+    open_script = (
+        f"for (const u of {json.dumps(extra_urls)}) {{ window.open(u, '_blank'); }}"
+        if extra_urls
+        else ""
+    )
     items = "".join(
         f'<div class="cell" data-idx="{i}">Tab {tab_index} node #{i} · Zen Lite benchmark payload</div>'
         for i in range(2000)
@@ -68,16 +83,17 @@ def make_page_html(tab_index: int) -> bytes:
 </head>
 <body>
   <h1>Heavy Tab #{tab_index}</h1>
-  <canvas id="c" width="900" height="320"></canvas>
+  <canvas id="c" width="1024" height="512"></canvas>
   <svg width="800" height="200" viewBox="0 0 800 200">{svg_rects}</svg>
   <div class="grid">{items}</div>
   <script>
-    const buf = new Uint8Array(6 * 1024 * 1024);
+    {open_script}
+    const buf = new Uint8Array({tab_mb} * 1024 * 1024);
     for (let i = 0; i < buf.length; i += 4096) {{
       buf[i] = (i + {tab_index}) & 0xff;
     }}
     window.__zenBenchBuf = buf;
-    window.__zenBenchObjs = Array.from({{ length: 4000 }}, (_, i) => ({{
+    window.__zenBenchObjs = Array.from({{ length: 8000 }}, (_, i) => ({{
       id: i,
       origin: {tab_index},
       label: `row-${{i}}-${{i * 7}}`,
@@ -86,7 +102,7 @@ def make_page_html(tab_index: int) -> bytes:
     const ctx = canvas.getContext("2d");
     for (let i = 0; i < 600; i++) {{
       ctx.fillStyle = `hsl(${{(i * 19 + {tab_index} * 37) % 360}}, 75%, 52%)`;
-      ctx.fillRect((i * 23) % 860, (i * 11) % 290, 40, 30);
+      ctx.fillRect((i * 23) % 980, (i * 11) % 480, 40, 30);
     }}
   </script>
 </body>
@@ -96,8 +112,9 @@ def make_page_html(tab_index: int) -> bytes:
 
 
 class OriginServer:
-    def __init__(self, payload: bytes) -> None:
+    def __init__(self, payload: bytes, host: str = "127.0.0.1") -> None:
         self.payload = payload
+        self.host = host
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self_inner) -> None:
@@ -110,13 +127,13 @@ class OriginServer:
             def log_message(self_inner, fmt: str, *args: object) -> None:
                 return
 
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server = ThreadingHTTPServer((self.host, 0), Handler)
         self.port = self.server.server_address[1]
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
 
     def start(self) -> str:
         self.thread.start()
-        return f"http://127.0.0.1:{self.port}/"
+        return f"http://{self.host}:{self.port}/"
 
     def stop(self) -> None:
         self.server.shutdown()
@@ -161,6 +178,7 @@ def collect_descendant_pids(root_pid: int) -> list[int]:
 def measure_tree_memory(root_pid: int) -> dict[str, float | int]:
     pids = collect_descendant_pids(root_pid)
     total_pss_kb = 0
+    total_swap_pss_kb = 0
     total_rss_kb = 0
     counted = 0
 
@@ -171,19 +189,25 @@ def measure_tree_memory(root_pid: int) -> dict[str, float | int]:
         except (FileNotFoundError, ProcessLookupError, PermissionError):
             continue
         pss_kb = 0
+        swap_pss_kb = 0
         rss_kb = 0
         for line in text.splitlines():
             if line.startswith("Pss:"):
                 pss_kb = int(line.split()[1])
+            elif line.startswith("SwapPss:"):
+                swap_pss_kb = int(line.split()[1])
             elif line.startswith("Rss:"):
                 rss_kb = int(line.split()[1])
         total_pss_kb += pss_kb
+        total_swap_pss_kb += swap_pss_kb
         total_rss_kb += rss_kb
         counted += 1
 
     return {
         "processes": counted,
+        "total_mb": round((total_pss_kb + total_swap_pss_kb) / 1024.0, 1),
         "pss_mb": round(total_pss_kb / 1024.0, 1),
+        "swap_pss_mb": round(total_swap_pss_kb / 1024.0, 1),
         "rss_mb": round(total_rss_kb / 1024.0, 1),
     }
 
@@ -208,7 +232,7 @@ def detect_binary(cli_value: str | None) -> Path:
 
 def run_profile_bench(
     binary: Path,
-    urls: list[str],
+    opener_url: str,
     user_js_text: str,
     label: str,
     t_loaded: int,
@@ -224,7 +248,7 @@ def run_profile_bench(
         env["MOZ_DISABLE_AUTO_SAFE_MODE"] = "1"
 
         proc = subprocess.Popen(
-            [str(binary), "--headless", "--no-remote", "--profile", str(prof_dir), *urls],
+            [str(binary), "--headless", "--no-remote", "--profile", str(prof_dir), opener_url],
             env=env,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -274,29 +298,57 @@ def pct_delta(lite_val: float, stock_val: float) -> float:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", default=None, help="Path to Zen executable")
-    parser.add_argument("--tabs", type=int, default=8, help="Number of distinct origin tabs (default: 8)")
-    parser.add_argument("--loaded-at", type=int, default=20, help="Seconds for loaded snapshot (default: 20)")
-    parser.add_argument("--idle-at", type=int, default=70, help="Seconds for post-sweep snapshot (default: 70)")
+    parser.add_argument("--tabs", type=int, default=16, help="Number of distinct origin tabs (1..250, default: 16)")
+    parser.add_argument("--tab-mb", type=int, default=8, help="Committed JS payload MiB per tab (default: 8)")
+    parser.add_argument("--loaded-at", type=int, default=25, help="Seconds for loaded snapshot (default: 25)")
+    parser.add_argument("--idle-at", type=int, default=95, help="Seconds for post-sweep snapshot (default: 95)")
+    parser.add_argument(
+        "--lite-after-sec",
+        type=int,
+        default=None,
+        help="Optional override for zenlite.unloader.after-seconds in Lite benchmark profile",
+    )
+    parser.add_argument(
+        "--lite-check-sec",
+        type=int,
+        default=None,
+        help="Optional override for zenlite.unloader.check-seconds in Lite benchmark profile",
+    )
     args = parser.parse_args()
 
     if not sys.platform.startswith("linux"):
         sys.stderr.write("Error: scripts/bench_memory_compare.py requires Linux /proc/<pid>/smaps_rollup.\n")
         return 1
+    if not (1 <= args.tabs <= 250):
+        sys.stderr.write("Error: --tabs must be between 1 and 250.\n")
+        return 1
+
+    lite_user_js = LITE_USER_JS
+    if args.lite_after_sec is not None:
+        lite_user_js += f'user_pref("zenlite.unloader.after-seconds", {args.lite_after_sec});\n'
+    if args.lite_check_sec is not None:
+        lite_user_js += f'user_pref("zenlite.unloader.check-seconds", {args.lite_check_sec});\n'
 
     binary = detect_binary(args.binary)
     servers: list[OriginServer] = []
-    urls: list[str] = []
+    leaf_urls: list[str] = []
     try:
-        for i in range(1, args.tabs + 1):
-            srv = OriginServer(make_page_html(i))
-            urls.append(srv.start())
+        for i in range(2, args.tabs + 1):
+            srv = OriginServer(make_page_html(i, args.tab_mb), host=f"127.0.0.{i}")
+            leaf_urls.append(srv.start())
             servers.append(srv)
 
+        opener_srv = OriginServer(
+            make_page_html(1, args.tab_mb, extra_urls=leaf_urls), host="127.0.0.1"
+        )
+        opener_url = opener_srv.start()
+        servers.append(opener_srv)
+
         stock = run_profile_bench(
-            binary, urls, STOCK_USER_JS, "stock", args.loaded_at, args.idle_at
+            binary, opener_url, STOCK_USER_JS, "stock", args.loaded_at, args.idle_at
         )
         lite = run_profile_bench(
-            binary, urls, LITE_USER_JS, "lite", args.loaded_at, args.idle_at
+            binary, opener_url, lite_user_js, "lite", args.loaded_at, args.idle_at
         )
     finally:
         for srv in servers:
@@ -310,16 +362,21 @@ def main() -> int:
     summary = {
         "binary": str(binary),
         "tabs": args.tabs,
+        "tab_mb": args.tab_mb,
         "loaded_sec": args.loaded_at,
         "idle_sec": args.idle_at,
+        "lite_after_sec": args.lite_after_sec,
+        "lite_check_sec": args.lite_check_sec,
         "stock": stock,
         "lite": lite,
         "delta_pct": {
             k1: {
+                "total": pct_delta(l1["total_mb"], s1["total_mb"]),
                 "pss": pct_delta(l1["pss_mb"], s1["pss_mb"]),
                 "rss": pct_delta(l1["rss_mb"], s1["rss_mb"]),
             },
             k2: {
+                "total": pct_delta(l2["total_mb"], s2["total_mb"]),
                 "pss": pct_delta(l2["pss_mb"], s2["pss_mb"]),
                 "rss": pct_delta(l2["rss_mb"], s2["rss_mb"]),
             },
@@ -327,20 +384,26 @@ def main() -> int:
     }
 
     print("### Markdown Summary")
-    print(f"| Snapshot ({args.tabs} distinct origins, headless) | Stock Zen defaults | Zen Browser Lite defaults | Delta |")
+    print(
+        f"| Snapshot ({args.tabs} distinct Fission sites 127.0.0.1..{args.tabs}, {args.tab_mb} MiB/tab, headless) | Stock Zen defaults | Zen Browser Lite defaults | Delta |"
+    )
     print("| --- | ---: | ---: | ---: |")
     print(
-        f"| T={args.loaded_at}s loaded (PSS / RSS / procs) | "
-        f"{s1['pss_mb']} MiB / {s1['rss_mb']} MiB ({s1['processes']}) | "
-        f"{l1['pss_mb']} MiB / {l1['rss_mb']} MiB ({l1['processes']}) | "
-        f"{summary['delta_pct'][k1]['pss']:+.1f}% PSS |"
+        f"| T={args.loaded_at}s loaded (PSS+SwapPss / RSS / procs) | "
+        f"{s1['total_mb']} MiB ({s1['pss_mb']}+{s1['swap_pss_mb']}) / {s1['rss_mb']} MiB ({s1['processes']}) | "
+        f"{l1['total_mb']} MiB ({l1['pss_mb']}+{l1['swap_pss_mb']}) / {l1['rss_mb']} MiB ({l1['processes']}) | "
+        f"{summary['delta_pct'][k1]['total']:+.1f}% total |"
     )
     print(
-        f"| T={args.idle_at}s idle + unloader sweep (PSS / RSS / procs) | "
-        f"{s2['pss_mb']} MiB / {s2['rss_mb']} MiB ({s2['processes']}) | "
-        f"{l2['pss_mb']} MiB / {l2['rss_mb']} MiB ({l2['processes']}) | "
-        f"{summary['delta_pct'][k2]['pss']:+.1f}% PSS |"
+        f"| T={args.idle_at}s idle + unloader sweep (PSS+SwapPss / RSS / procs) | "
+        f"{s2['total_mb']} MiB ({s2['pss_mb']}+{s2['swap_pss_mb']}) / {s2['rss_mb']} MiB ({s2['processes']}) | "
+        f"{l2['total_mb']} MiB ({l2['pss_mb']}+{l2['swap_pss_mb']}) / {l2['rss_mb']} MiB ({l2['processes']}) | "
+        f"{summary['delta_pct'][k2]['total']:+.1f}% total |"
     )
+    if args.lite_after_sec is not None or args.lite_check_sec is not None:
+        print(
+            f"\n*(Lite unloader timing override: after={args.lite_after_sec}s, check={args.lite_check_sec}s)*"
+        )
     print("\n### JSON Summary")
     print(json.dumps(summary, indent=2))
     return 0

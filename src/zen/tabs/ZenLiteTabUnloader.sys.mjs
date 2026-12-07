@@ -296,6 +296,17 @@ function triggerMemoryCompaction() {
   } catch {}
 }
 
+// Services.wm.getEnumerator("navigator:browser") and tab.ownerGlobal can differ
+// or leave tab.ownerGlobal undefined on XUL <tab> elements in Gecko 162, so fall
+// back to ownerDocument.defaultView and gBrowser comparison.
+function tabBelongsToWindow(tab, win, gBrowser) {
+  const owner = tab.ownerGlobal ?? tab.ownerDocument?.defaultView;
+  if (!owner) {
+    return false;
+  }
+  return owner === win || Boolean(gBrowser && owner.gBrowser === gBrowser);
+}
+
 async function sweep() {
   if (stopped) {
     return;
@@ -337,7 +348,11 @@ async function sweep() {
           if (!firstSeen.has(tab)) {
             firstSeen.set(tab, now);
           }
-          if (!tab.isConnected || tab.ownerGlobal !== win || !tab.linkedBrowser) {
+          if (
+            !tab.isConnected ||
+            !tabBelongsToWindow(tab, win, gBrowser) ||
+            !tab.linkedBrowser
+          ) {
             continue;
           }
           const flags = computeTabFlags(tab);
@@ -365,7 +380,11 @@ async function sweep() {
         if (stopped || win.closed || !prefBool("enabled", true)) {
           break;
         }
-        if (!tab.isConnected || tab.ownerGlobal !== win || !tab.linkedBrowser) {
+        if (
+          !tab.isConnected ||
+          !tabBelongsToWindow(tab, win, gBrowser) ||
+          !tab.linkedBrowser
+        ) {
           continue;
         }
         const flags = computeTabFlags(tab);
@@ -388,7 +407,9 @@ async function sweep() {
         const browser = tab.linkedBrowser;
         const windowGlobal = browser.browsingContext?.currentWindowGlobal;
         try {
-          if (!(await gBrowser.TabStateFlusher.flush(browser))) {
+          // TabStateFlusher.flush() resolves to undefined on success and explicitly
+          // false only when TabStateFlusher.resolveAll(browser, false, ...) fails.
+          if ((await gBrowser.TabStateFlusher.flush(browser)) === false) {
             continue;
           }
           if (
@@ -396,7 +417,7 @@ async function sweep() {
             win.closed ||
             !prefBool("enabled", true) ||
             !tab.isConnected ||
-            tab.ownerGlobal !== win ||
+            !tabBelongsToWindow(tab, win, gBrowser) ||
             tab.linkedBrowser !== browser ||
             browser.browsingContext?.currentWindowGlobal !== windowGlobal
           ) {

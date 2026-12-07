@@ -58,7 +58,7 @@ async function fixture(t, { zenService, procInfo, os } = {}) {
     TabStateFlusher: {
       async flush(browser) {
         calls.push(`flush:${browser.tab.name}`);
-        return browser.tab.flush ? browser.tab.flush() : true;
+        return browser.tab.flush ? browser.tab.flush() : undefined;
       },
     },
     discardBrowser(tab, options) {
@@ -121,16 +121,18 @@ test("uses Zen's workspace list and protections; honors idle and pinned opt-in",
 test("does not force discard, skips failed flushes and rechecks races", async t => {
   const f = await fixture(t);
   f.add("failed", { flush: () => false });
+  const voidFlush = f.add("void-flush", { flush: () => undefined });
   const beforeUnload = f.add("beforeunload", { beforeUnload: true });
-  const used = f.add("used", { flush: () => { used.lastAccessed = Date.now(); return true; } });
-  const moved = f.add("moved", { flush: () => { moved.ownerGlobal = {}; return true; } });
+  const used = f.add("used", { flush: () => { used.lastAccessed = Date.now(); return undefined; } });
+  const moved = f.add("moved", { flush: () => { moved.ownerGlobal = {}; return undefined; } });
   const navigated = f.add("navigated", { flush: () => {
     navigated.linkedBrowser.browsingContext.currentWindowGlobal = {};
-    return true;
+    return undefined;
   } });
   await f.tick();
   await f.tick(10_000);
-  assert.deepEqual(f.calls, ["flush:failed", "flush:beforeunload", "discard:beforeunload", "flush:used", "flush:moved", "flush:navigated"]);
+  assert.deepEqual(f.calls, ["flush:failed", "flush:void-flush", "discard:void-flush", "flush:beforeunload", "discard:beforeunload", "flush:used", "flush:moved", "flush:navigated"]);
+  assert.equal(voidFlush.linkedPanel, "");
   assert.equal(beforeUnload.linkedPanel, "panel");
 });
 
@@ -329,4 +331,51 @@ test("delegates tree memory and budget policy methods to Services.zen when provi
   assert.ok(seen.some(e => e[0] === "minimize"));
   assert.deepEqual(f.calls, ["flush:delegated-tab", "discard:delegated-tab"]);
   assert.equal(f.minimizeCalls.length, 1);
+});
+
+test("matches window via gBrowser when tab.ownerGlobal is a distinct wrapper and aborts if moved", async t => {
+  const f = await fixture(t);
+  const wrapperWin = { gBrowser: f.win.gBrowser };
+  const idle = f.add("wrapped-owner", { ownerGlobal: wrapperWin });
+  const movedWrapper = f.add("moved-wrapper", {
+    ownerGlobal: wrapperWin,
+    flush: () => {
+      movedWrapper.ownerGlobal = { gBrowser: {} };
+      return undefined;
+    },
+  });
+  await f.tick();
+  await f.tick(10_000);
+  assert.deepEqual(f.calls, [
+    "flush:wrapped-owner",
+    "discard:wrapped-owner",
+    "flush:moved-wrapper",
+  ]);
+  assert.equal(idle.linkedPanel, "");
+  assert.equal(movedWrapper.linkedPanel, "panel");
+});
+
+test("falls back to tab.ownerDocument.defaultView when tab.ownerGlobal is undefined (Gecko 162) and aborts if moved", async t => {
+  const f = await fixture(t);
+  const idle = f.add("default-view-tab", {
+    ownerGlobal: undefined,
+    ownerDocument: { defaultView: f.win },
+  });
+  const movedDoc = f.add("moved-doc-tab", {
+    ownerGlobal: undefined,
+    ownerDocument: { defaultView: f.win },
+    flush: () => {
+      movedDoc.ownerDocument = { defaultView: {} };
+      return undefined;
+    },
+  });
+  await f.tick();
+  await f.tick(10_000);
+  assert.deepEqual(f.calls, [
+    "flush:default-view-tab",
+    "discard:default-view-tab",
+    "flush:moved-doc-tab",
+  ]);
+  assert.equal(idle.linkedPanel, "");
+  assert.equal(movedDoc.linkedPanel, "panel");
 });

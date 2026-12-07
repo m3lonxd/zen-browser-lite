@@ -74,17 +74,17 @@ Built-in defaults in [prefs/zen/zen-lite-memory.yaml](prefs/zen/zen-lite-memory.
 
 ## Memory Comparison (Reproducible Benchmark)
 
-Measured on Linux with [scripts/bench_memory_compare.py](scripts/bench_memory_compare.py) (`8` distinct `127.0.0.1` origins with ~2,000 DOM nodes, SVG + 2D canvas, and retained JS objects each) comparing stock Zen defaults vs unmodified **Zen Browser Lite** defaults in headless clean profiles using `/proc/<pid>/smaps_rollup`:
+Measured on Linux with [scripts/bench_memory_compare.py](scripts/bench_memory_compare.py) (`16` distinct `127.0.0.1..16` Fission sites opened in 1 window, `8 MiB` committed JS payload + ~2,000 DOM nodes + SVG + 2D canvas per tab) comparing stock Zen defaults vs **100% unmodified Zen Browser Lite** defaults in headless clean profiles using `/proc/<pid>/smaps_rollup` (`Pss + SwapPss` swap-invariant total):
 
-| Snapshot (8 distinct origins, headless) | Stock Zen defaults | Zen Browser Lite defaults | Delta |
+| Snapshot (16 distinct Fission sites `127.0.0.1..16`, `8 MiB/tab`, headless) | Stock Zen defaults | Zen Browser Lite defaults | Delta |
 | --- | ---: | ---: | ---: |
-| `T=20s` loaded (PSS / RSS / processes) | `825.8 MiB` / `2210.5 MiB` (`19`) | `712.2 MiB` / `1598.8 MiB` (`14`) | **`-13.8%` PSS** (`-27.7%` RSS) |
-| `T=70s` idle + unloader sweep (PSS / RSS / processes) | `426.6 MiB` / `702.2 MiB` (`20`) | `323.6 MiB` / `620.7 MiB` (`15`) | **`-24.1%` PSS** (`-11.6%` RSS) |
+| `T=25s` loaded (`PSS+SwapPss` / RSS / processes) | `1135.0 MiB` (`1014.0+120.9`) / `3188.9 MiB` (`26`) | `1102.6 MiB` (`1075.0+27.7`) / `3028.0 MiB` (`24`) | **`-2.9%` total** (`-5.0%` RSS) |
+| `T=95s` idle + unloader sweep (`PSS+SwapPss` / RSS / processes) | `958.4 MiB` (`740.5+217.9`) / `2898.3 MiB` (`26`) | `707.0 MiB` (`681.5+25.5`) / `1631.1 MiB` (`13`) | **`-26.2%` total** (`-43.7%` RSS, `-50%` procs) |
 
-*Methodology note: Running the same `v1.25.1b-lite` binary in headless mode removes GPU/WebRender surface variance so the difference reflects `webIsolated=1`, process lifecycle caps, memory/surface cache limits, and the initial unloader sweep (`check-seconds=30`, `min-idle-seconds=30`, `max-live-tabs=4`); longer multi-tab GUI sessions amplify the gap further as tabs pass `after-seconds=300`.*
+*Methodology note: Running the same binary headless removes GPU/WebRender variance and `Pss+SwapPss` neutralizes host swap differences. Even at `T=95s` (before the default `after-seconds=300` 5-minute full timeout triggers), the `max-live-tabs=4` LRU sweep + cache caps cut processes from `26` to `13` (`-50%`), RSS by `43.7%`, and committed `Pss+SwapPss` by `26.2%`; longer idle sessions (>5 min) unload the remaining background tabs down toward `~1` live content process.*
 
 ```bash
-python3 scripts/bench_memory_compare.py --binary <path-to-zen>
+python3 scripts/bench_memory_compare.py --binary <path-to-zen> --tabs 16 --tab-mb 8 --loaded-at 25 --idle-at 95
 ```
 
 ---
@@ -111,7 +111,7 @@ All three OS installers isolate `Zen Browser Lite` (`MOZ_APP_REMOTINGNAME=zen-li
 
 - **Rust unit tests & Clippy:** `31/31` tests passing in [zen_lite_core](src/zen/rust/zen_lite_core) (`--offline --locked`, `0` clippy warnings with `-D warnings`), verified across all 5 targets (`x86_64-unknown-linux-gnu`, `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc`, `aarch64-apple-darwin`, `x86_64-apple-darwin`), plus `6/6` tests passing in [rust/scripts-rs](rust/scripts-rs).
 - **Gecko GTests (C++ -> Rust FFI):** `22/22` tests passing across `ZenBoostsStyle`, `ZenBoostsResolveStyleColor`, `ZenBoostsColorFilter`, and `ZenBoostsAccentCache`.
-- **JS / Token / MAR / Cross-platform checks:** `16/16` Node tests in `scripts/tests/zen_lite_*.test.mjs`, `203/203` `tokens-rs` cases, `19/19` `scripts-rs` parity gate, `npm run tokens -- --check`, and `1/1` Python MAR manifest test in [test_zen_lite_mar_release.py](scripts/tests/test_zen_lite_mar_release.py).
+- **JS / Token / MAR / Cross-platform checks:** `18/18` Node tests in `scripts/tests/zen_lite_*.test.mjs`, `203/203` `tokens-rs` cases, `19/19` `scripts-rs` parity gate, `npm run tokens -- --check`, and `1/1` Python MAR manifest test in [test_zen_lite_mar_release.py](scripts/tests/test_zen_lite_mar_release.py).
 - **Free GitHub Actions Pipelines:** Multi-OS verification in [.github/workflows/zen-lite-ci.yml](.github/workflows/zen-lite-ci.yml), cross-platform signed releases in [.github/workflows/zen-lite-release.yml](.github/workflows/zen-lite-release.yml), and upstream release watching in [.github/workflows/zen-lite-upstream-watch.yml](.github/workflows/zen-lite-upstream-watch.yml).
 
 ## Credits, Trademark & License
