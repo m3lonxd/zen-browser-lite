@@ -61,7 +61,7 @@ Pre-built cross-platform packages are published on [GitHub Releases](https://git
 ## Low-Memory Layer & Budget Tab Unloader
 
 <div align="center">
-<img src="docs/media/zen-lite-memory.gif" alt="Zen Lite Low-Memory Tab Unloader" width="100%" />
+<img src="docs/media/zen-lite-memory-v2.gif" alt="Zen Lite Low-Memory Tab Unloader" width="100%" />
 </div>
 
 Built-in defaults in [prefs/zen/zen-lite-memory.yaml](prefs/zen/zen-lite-memory.yaml) and [ZenLiteTabUnloader.sys.mjs](src/zen/tabs/ZenLiteTabUnloader.sys.mjs):
