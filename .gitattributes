@@ -6,6 +6,7 @@
 *.d.ts linguist-language=TypeScript
 
 src/zen/tests/** linguist-vendored=true
+locales/** linguist-vendored=true
 tools/virustotal-checker/src/json.hpp linguist-vendored=true
 
 *.patch text eol=lf

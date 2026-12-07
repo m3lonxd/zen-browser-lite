@@ -3,30 +3,84 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 (() => {
-  const RELEASE_TAG = "v1.25.1b-lite-202612061149";
-  const RELEASE_BASE = `https://github.com/m3lonxd/zen-browser-lite/releases/download/${RELEASE_TAG}`;
+  const RELEASE_BASE =
+    "https://github.com/m3lonxd/zen-browser-lite/releases/latest/download";
+  const LATEST_RELEASE_URL =
+    "https://github.com/m3lonxd/zen-browser-lite/releases/latest";
+  const LATEST_API_URL =
+    "https://api.github.com/repos/m3lonxd/zen-browser-lite/releases/latest";
   const ASSETS = {
     winExe: {
       label: "Windows Kurulum (.exe) İndir",
+      fileName: "zen-lite-win-x86_64-installer.exe",
       url: `${RELEASE_BASE}/zen-lite-win-x86_64-installer.exe`,
       osKey: "windows",
     },
     macArm: {
       label: "macOS Apple Silicon (.dmg) İndir",
+      fileName: "zen-lite-macos-aarch64.dmg",
       url: `${RELEASE_BASE}/zen-lite-macos-aarch64.dmg`,
       osKey: "macos",
     },
     macIntel: {
       label: "macOS Intel (.dmg) İndir",
+      fileName: "zen-lite-macos-x86_64.dmg",
       url: `${RELEASE_BASE}/zen-lite-macos-x86_64.dmg`,
       osKey: "macos",
     },
     linuxTar: {
       label: "Linux x64 (.tar.xz) İndir",
+      fileName: "zen-lite-linux-x86_64.tar.xz",
       url: `${RELEASE_BASE}/zen-lite-linux-x86_64.tar.xz`,
       osKey: "linux",
     },
   };
+
+  function formatBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes < 0) return "";
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
+    if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+    return `${bytes} B`;
+  }
+
+  async function hydrateLatestRelease(detectedAsset, smartCta) {
+    try {
+      const res = await fetch(LATEST_API_URL, {
+        headers: { Accept: "application/vnd.github+json" },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.tag_name) {
+        document.querySelectorAll("[data-latest-tag]").forEach((el) => {
+          el.textContent = data.tag_name;
+        });
+      }
+      const releaseUrl = data?.html_url || LATEST_RELEASE_URL;
+      document.querySelectorAll("[data-release-link]").forEach((el) => {
+        el.href = releaseUrl;
+      });
+      const byName = new Map();
+      for (const asset of data?.assets || []) {
+        if (asset?.name) byName.set(asset.name, asset);
+      }
+      document.querySelectorAll("[data-asset-name]").forEach((el) => {
+        const asset = byName.get(el.getAttribute("data-asset-name"));
+        if (!asset) return;
+        if (asset.browser_download_url) el.href = asset.browser_download_url;
+        const sizeEl = el.querySelector(".size");
+        const formatted = formatBytes(asset.size);
+        if (sizeEl && formatted) sizeEl.textContent = formatted;
+      });
+      if (smartCta && detectedAsset) {
+        const live = byName.get(detectedAsset.fileName);
+        if (live?.browser_download_url) {
+          smartCta.href = live.browser_download_url;
+        }
+      }
+    } catch {
+      // Offline or GitHub API rate limit: keep releases/latest/download fallback intact.
+    }
+  }
 
   function detectPlatformKey() {
     const ua = (navigator.userAgent || "").toLowerCase();
@@ -98,6 +152,7 @@
     if (osBadge) {
       osBadge.classList.add("recommended");
     }
+    hydrateLatestRelease(detected, smartCta);
 
     // Interactive Tab Sleep Toggle on index.html
     const sleepToggle = document.getElementById("toggle-sleep-demo");

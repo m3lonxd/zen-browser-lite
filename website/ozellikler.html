@@ -140,6 +140,12 @@
                 <td>N-API / JS yedeği</td>
                 <td>Tasarım token derleyicisi; 203/203 kayıtlı girdi-çıktı doğrulaması.</td>
               </tr>
+              <tr>
+                <td><code>scripts/tokens_studio.mjs</code></td>
+                <td><code>rust/scripts-rs</code> (N-API)</td>
+                <td>N-API / JS yedeği</td>
+                <td>Tokens Studio veri boru hattı ve tema ayrıştırıcısı; 6/6 Rust testi ve 19/19 parity kapısı.</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -174,46 +180,64 @@
                 <td>Henüz açılmamış sekmeler için önceden boş içerik süreci tutulmasını engeller.</td>
               </tr>
               <tr>
-                <td><code>dom.ipc.processCount.webIsolated</code></td>
-                <td class="num">1</td>
+                <td><code>dom.ipc.processCount.webIsolated</code> / <code>keepProcessesAlive.*</code></td>
+                <td class="num">1 · 0</td>
                 <td>Tüm sistemler</td>
-                <td>Fission site izolasyonunu koruyarak kaynak başına süreci tek ile sınırlar.</td>
+                <td>Fission site izolasyonunu koruyarak kaynak başına süreci tek ile sınırlar ve boşta içerik süreci tutmaz.</td>
               </tr>
               <tr>
-                <td><code>zenlite.unloader.enabled</code> / <code>after-seconds</code></td>
-                <td class="num">true · 600 sn</td>
+                <td><code>zenlite.unloader.after-seconds</code> / <code>check-seconds</code></td>
+                <td class="num">300 sn · 30 sn</td>
                 <td>Tüm sistemler</td>
-                <td>10 dakika boyunca bakılmayan arka plan sekmelerini 60 saniyede bir denetleyip güvenle uyutur.</td>
+                <td>5 dakika boyunca bakılmayan arka plan sekmelerini 30 saniyede bir denetleyip güvenle uyutur.</td>
+              </tr>
+              <tr>
+                <td><code>zenlite.unloader.max-live-tabs</code> / <code>min-idle-seconds</code></td>
+                <td class="num">4 · 30 sn</td>
+                <td>Tüm sistemler</td>
+                <td>En yaşlı boş sekmelerden başlayarak aynı anda canlı tutulan arka plan sekme sayısını 4 ile sınırlar (LRU).</td>
+              </tr>
+              <tr>
+                <td><code>zenlite.unloader.soft-budget-mb</code> / <code>hard-budget-mb</code></td>
+                <td class="num">650 · 1000 MB</td>
+                <td>Tüm sistemler</td>
+                <td>Süreç ağacı RAM bütçesi aşıldığında agresif sıkıştırma ve ek sekme boşaltmayı tetikler (<code>minimize-memory: true</code>).</td>
               </tr>
               <tr>
                 <td><code>browser.tabs.unloadOnLowMemory</code></td>
                 <td class="num">true</td>
                 <td>Win / Linux / macOS</td>
-                <td>Bellek baskısında otomatik sekme boşaltmayı devreye alır (Win/Linux eşiği <code>512 MB</code>, Linux <code>%15</code>).</td>
+                <td>Sistem bellek baskısında otomatik sekme boşaltmayı devreye alır (Win/Linux eşiği <code>512 MB</code>, Linux <code>%15</code>).</td>
               </tr>
               <tr>
                 <td><code>browser.cache.memory.capacity</code></td>
-                <td class="num">16384 KB</td>
+                <td class="num">8192 KB (8 MB)</td>
                 <td>Tüm sistemler</td>
-                <td>RAM içi HTTP bellek önbelleğini 16 MB ile sınırlar.</td>
+                <td>RAM içi HTTP bellek önbelleğini 8 MB, girdi tavanını 2 MB ile sınırlar.</td>
               </tr>
               <tr>
-                <td><code>image.mem.surfacecache.max_size_kb</code></td>
-                <td class="num">524288 KB</td>
+                <td><code>image.mem.surfacecache.max_size_kb</code> / <code>media.memory_caches_combined_limit_kb</code></td>
+                <td class="num">65536 KB (64 MB)</td>
                 <td>Tüm sistemler</td>
-                <td>Çözülmüş görsel yüzey önbelleği tavanını 512 MB'a çeker.</td>
+                <td>Çözülmüş görsel yüzey önbelleği ile medya önbelleğini ayrı ayrı 64 MB tavanında tutar (sistem RAM %5 sınırı).</td>
               </tr>
               <tr>
-                <td><code>browser.sessionhistory.max_total_viewers</code></td>
-                <td class="num">2</td>
+                <td><code>browser.sessionhistory.max_total_viewers</code> / <code>javascript.options.mem.high_water_mark</code></td>
+                <td class="num">0 · 48 MB</td>
                 <td>Tüm sistemler</td>
-                <td>Geri/ileri (bfcache) önbelleğinde sekme başına tutulan sayfa sayısını 2'ye indirir.</td>
+                <td>BFCache sayfa tamponunu sıfırlar ve SpiderMonkey JS GC eşiğini 48 MB seviyesine çeker.</td>
               </tr>
               <tr>
                 <td><code>browser.newtab.preload</code> / <code>network.prefetch-next</code> / <code>network.dns.disablePrefetch</code></td>
                 <td class="num">false / false / true</td>
                 <td>Tüm sistemler</td>
                 <td>Kullanılmayan yeni sekme ve bağlantı ön-yükleme ağ/bellek harcamalarını kapatır.</td>
+              </tr>
+              <tr>
+                <td><code>app.update.auto</code> / <code>app.update.background.enabled</code></td>
+                <td class="num">true / false</td>
+                <td>Tüm sistemler</td>
+                <td>Self-hosted <code>zen-updates.nexguard.duckdns.org</code> üzerinden imzalı MAR güncellemelerini açar, arka plan boşta servisini kapalı tutar.</td>
               </tr>
             </tbody>
           </table>
@@ -261,7 +285,7 @@
           <h4>Depo &amp; Derlemeler</h4>
           <ul>
             <li><a href="https://github.com/m3lonxd/zen-browser-lite" target="_blank" rel="noopener">GitHub Deposu</a></li>
-            <li><a href="https://github.com/m3lonxd/zen-browser-lite/releases/tag/v1.25.1b-lite-202612061149" target="_blank" rel="noopener">Sürüm Paketleri</a></li>
+            <li><a data-release-link href="https://github.com/m3lonxd/zen-browser-lite/releases/latest" target="_blank" rel="noopener">Sürüm Paketleri</a></li>
             <li><a href="https://github.com/m3lonxd/zen-browser-lite/blob/main/prefs/zen/zen-lite-memory.yaml" target="_blank" rel="noopener">zen-lite-memory.yaml</a></li>
             <li><a href="https://github.com/m3lonxd/zen-browser-lite/blob/main/src/zen/tabs/ZenLiteTabUnloader.sys.mjs" target="_blank" rel="noopener">ZenLiteTabUnloader.sys.mjs</a></li>
           </ul>

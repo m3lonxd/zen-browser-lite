@@ -88,7 +88,7 @@
           </div>
           <div class="aura-caption">
             <span>Gerçek Zen kenar çubuğu · <code>zen_lite_core</code> Gecko içine statik bağlı</span>
-            <span>Sürüm: <code>v1.25.1b-lite-202612061149</code></span>
+            <span>Sürüm: <code data-latest-tag>v1.25.1b-lite-202612070035</code></span>
           </div>
         </div>
       </div>
@@ -108,21 +108,21 @@
             <div class="stat-value accent">Rust</div>
             <h3>Gecko içinde sıfır bağımlılık</h3>
             <p>
-              <code>zen_lite_core</code>, <code>libxul</code> içine derlenir: Oklab Boost renk filtresi, 4 yuvalı önbellek, HSL vurgu matematiği, HiDPI imleç sınır kontrolü ve sekme uyutma karar mantığı.
+              <code>zen_lite_core</code>, <code>libxul</code> içine derlenir: Oklab Boost renk filtresi, 4 yuvalı önbellek, HSL vurgu matematiği, HiDPI imleç sınır kontrolü ve süreç-ağacı bellek metrikleri.
             </p>
           </article>
           <article class="card">
-            <div class="stat-value">10 dk</div>
-            <h3>Güvenli sekme uyutma</h3>
+            <div class="stat-value">5 dk</div>
+            <h3>Bütçe &amp; süre bazlı uyutma</h3>
             <p>
-              <code>ZenLiteTabUnloader</code>, ses çalan, ekran paylaşan, PiP açık, aktif, Glance veya sabitlenmiş sekmeleri korur; diğerlerini oturumu kaydettikten sonra uyutur.
+              <code>ZenLiteTabUnloader</code>, <code>650 / 1000 MB</code> RAM bütçesi ve en fazla <code>4</code> canlı sekme tavanıyla ses, PiP, ekran paylaşımı, Glance ve sabit sekmeleri koruyarak boş sekmeleri uyutur.
             </p>
           </article>
           <article class="card">
-            <div class="stat-value">İzole</div>
-            <h3>Normal Zen ile yan yana</h3>
+            <div class="stat-value">İzole + MAR</div>
+            <h3>Ayrı profil &amp; imzalı güncelleme</h3>
             <p>
-              Başlatıcılar ayrı pencere kimliği (<code>zen-lite</code>) ve ayrı profil klasörü kullanır. Kurulu Zen Browser profilin, eklentilerin ve açık pencerelerin etkilenmez.
+              Başlatıcılar ayrı pencere kimliği (<code>zen-lite</code>) ve ayrı profil kullanır; yeni derlemeler <a href="https://zen-updates.nexguard.duckdns.org/health.json" target="_blank" rel="noopener" style="text-decoration:underline;">kendi imzalı MAR sunucumuzdan</a> otomatik güncellenir.
             </p>
           </article>
         </div>
@@ -135,7 +135,7 @@
           <div class="kicker">Düşük bellek katmanı</div>
           <h2 class="section-title">Boşta bekleyen sekmeler uyur, açık işin <em>korunur.</em></h2>
           <p class="section-lead">
-            Varsayılan kurulumda içerik süreci önceden başlatma kapatılır, <code>webIsolated = 1</code> uygulanır ve RAM/görsel önbellekleri dengeli tavanlarla sınırlandırılır.
+            Varsayılan kurulumda içerik süreci önceden başlatma kapatılır, <code>webIsolated = 1</code> uygulanır ve RAM/görsel önbellekleri <code>8 MB / 64 MB</code> gibi sıkı tavanlarla sınırlandırılır.
           </p>
         </div>
 
@@ -189,7 +189,7 @@
             <img src="media/zen-lite-memory.gif" alt="Zen Lite sekme uyutma ve bellek katmanı animasyonu" width="1200" height="620" loading="lazy" />
             <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;">
               <span style="font-size:14px;color:var(--muted);">
-                <code>zenlite.unloader.after-seconds = 600</code> · <code>webIsolated = 1</code>
+                <code>after-seconds = 300</code> · <code>max-live-tabs = 4</code> · <code>webIsolated = 1</code>
               </span>
               <a class="btn btn-secondary btn-sm" href="ozellikler.html">Tüm teknik ayarlar →</a>
             </div>
@@ -201,7 +201,7 @@
     <section id="indir" class="section">
       <div class="container">
         <div class="section-header">
-          <div class="kicker">Doğrudan indir · v1.25.1b-lite-202612061149</div>
+          <div class="kicker">Doğrudan indir · <span data-latest-tag>v1.25.1b-lite-202612070035</span></div>
           <h2 class="section-title">İşletim sistemini seç, <em>iki dakikada</em> kur.</h2>
           <p class="section-lead">
             Ücretsiz GitHub Actions üzerinde çapraz derlenen tüm paketler ve bütünlük doğrulama dosyası hazır.
@@ -218,11 +218,11 @@
               Klasik Windows kurulumu veya arşivden çıkan taşınabilir sürüm. Yanında izole kısayol betikleri gelir.
             </p>
             <div class="dl-links">
-              <a class="dl-btn" href="https://github.com/m3lonxd/zen-browser-lite/releases/download/v1.25.1b-lite-202612061149/zen-lite-win-x86_64-installer.exe">
+              <a class="dl-btn" data-asset-name="zen-lite-win-x86_64-installer.exe" href="https://github.com/m3lonxd/zen-browser-lite/releases/latest/download/zen-lite-win-x86_64-installer.exe">
                 <span>Kurulum (.exe)</span>
                 <span class="size">112.8 MiB</span>
               </a>
-              <a class="dl-btn" href="https://github.com/m3lonxd/zen-browser-lite/releases/download/v1.25.1b-lite-202612061149/zen-lite-win-x86_64-portable.zip">
+              <a class="dl-btn" data-asset-name="zen-lite-win-x86_64-portable.zip" href="https://github.com/m3lonxd/zen-browser-lite/releases/latest/download/zen-lite-win-x86_64-portable.zip">
                 <span>Taşınabilir (.zip)</span>
                 <span class="size">164.3 MiB</span>
               </a>
@@ -238,13 +238,13 @@
               M serisi (ARM64) ve Intel işlemciler için ayrı yerel <code>.dmg</code> disk kalıpları.
             </p>
             <div class="dl-links">
-              <a class="dl-btn" href="https://github.com/m3lonxd/zen-browser-lite/releases/download/v1.25.1b-lite-202612061149/zen-lite-macos-aarch64.dmg">
+              <a class="dl-btn" data-asset-name="zen-lite-macos-aarch64.dmg" href="https://github.com/m3lonxd/zen-browser-lite/releases/latest/download/zen-lite-macos-aarch64.dmg">
                 <span>Apple Silicon (.dmg)</span>
-                <span class="size">134.3 MiB</span>
+                <span class="size">157.8 MiB</span>
               </a>
-              <a class="dl-btn" href="https://github.com/m3lonxd/zen-browser-lite/releases/download/v1.25.1b-lite-202612061149/zen-lite-macos-x86_64.dmg">
+              <a class="dl-btn" data-asset-name="zen-lite-macos-x86_64.dmg" href="https://github.com/m3lonxd/zen-browser-lite/releases/latest/download/zen-lite-macos-x86_64.dmg">
                 <span>Intel x64 (.dmg)</span>
-                <span class="size">140.8 MiB</span>
+                <span class="size">170.6 MiB</span>
               </a>
             </div>
           </article>
@@ -258,11 +258,11 @@
               Arşivi açıp <code>install-linux.sh</code> ile ayrı uygulama sınıfı ve profil oluştur.
             </p>
             <div class="dl-links">
-              <a class="dl-btn" href="https://github.com/m3lonxd/zen-browser-lite/releases/download/v1.25.1b-lite-202612061149/zen-lite-linux-x86_64.tar.xz">
+              <a class="dl-btn" data-asset-name="zen-lite-linux-x86_64.tar.xz" href="https://github.com/m3lonxd/zen-browser-lite/releases/latest/download/zen-lite-linux-x86_64.tar.xz">
                 <span>Arşiv (.tar.xz)</span>
-                <span class="size">108.5 MiB</span>
+                <span class="size">108.4 MiB</span>
               </a>
-              <a class="dl-btn" href="https://github.com/m3lonxd/zen-browser-lite/releases/download/v1.25.1b-lite-202612061149/SHA256SUMS.txt">
+              <a class="dl-btn" data-asset-name="SHA256SUMS.txt" href="https://github.com/m3lonxd/zen-browser-lite/releases/latest/download/SHA256SUMS.txt">
                 <span>SHA256SUMS.txt</span>
                 <span class="size">810 B</span>
               </a>
@@ -281,7 +281,7 @@
           </p>
           <div class="cta-banner-actions">
             <a class="btn btn-invert" href="kurulum.html">Kurulum Rehberi →</a>
-            <a class="btn btn-secondary" style="border-color:rgba(227,118,100,0.4);" href="https://github.com/m3lonxd/zen-browser-lite/releases/tag/v1.25.1b-lite-202612061149" target="_blank" rel="noopener">GitHub Release</a>
+            <a class="btn btn-secondary" style="border-color:rgba(227,118,100,0.4);" data-release-link href="https://github.com/m3lonxd/zen-browser-lite/releases/latest" target="_blank" rel="noopener">GitHub Release</a>
           </div>
         </div>
       </div>
@@ -314,7 +314,7 @@
           <h4>Depo &amp; Derlemeler</h4>
           <ul>
             <li><a href="https://github.com/m3lonxd/zen-browser-lite" target="_blank" rel="noopener">GitHub Deposu</a></li>
-            <li><a href="https://github.com/m3lonxd/zen-browser-lite/releases/tag/v1.25.1b-lite-202612061149" target="_blank" rel="noopener">Sürüm Paketleri</a></li>
+            <li><a data-release-link href="https://github.com/m3lonxd/zen-browser-lite/releases/latest" target="_blank" rel="noopener">Sürüm Paketleri</a></li>
             <li><a href="https://github.com/m3lonxd/zen-browser-lite/actions/workflows/zen-lite-ci.yml" target="_blank" rel="noopener">CI Durumu</a></li>
             <li><a href="https://github.com/m3lonxd/zen-browser-lite/actions/workflows/zen-lite-release.yml" target="_blank" rel="noopener">Release İş Akışı</a></li>
           </ul>

@@ -82,7 +82,7 @@
             <summary>Normal Zen Browser'dan tam olarak neyi farklı?</summary>
             <div class="faq-body">
               <p>Arayüz, çalışma alanları, sekmeler, eklentiler ve Firefox 162 Gecko web uyumluluğu birebir normal Zen ile aynıdır.</p>
-              <p>Farklı olan iki şey vardır: (1) Sıcak Zen modülleri (Boosts Oklab filtresi, 4 yuvalı vurgu önbelleği, HSL vurgu matematiği, Compact mod imleç sınır kontrolü, tasarım token derleyicisi ve sekme uyutma karar mantığı) bağımlılıksız Rust’a taşındı ve (2) varsayılan düşük bellek profili (<code>webIsolated=1</code>, önbellek tavanları, 10 dakikalık güvenli sekme uyutma) açık gelir.</p>
+              <p>Farklı olan iki şey vardır: (1) Sıcak Zen modülleri (Boosts Oklab filtresi, 4 yuvalı vurgu önbelleği, HSL vurgu matematiği, Compact mod imleç sınır kontrolü, <code>tokens-rs</code> / <code>scripts-rs</code> N-API derleyicileri ve sekme uyutma karar mantığı + süreç-ağacı bellek ölçümü) bağımlılıksız Rust’a taşındı ve (2) varsayılan düşük bellek profili (<code>webIsolated=1</code>, sıkı önbellek tavanları, <code>650 / 1000 MB</code> RAM bütçesi, en fazla <code>4</code> canlı sekme ve 5 dakikalık güvenli sekme uyutma) açık gelir.</p>
             </div>
           </details>
 
@@ -117,14 +117,21 @@
           <details class="faq-item">
             <summary>Sekme uyutma süresini değiştirebilir veya kapatabilir miyim?</summary>
             <div class="faq-body">
-              <p>Evet. <code>about:config</code> açıp <code>zenlite.unloader.enabled</code> ayarını <code>false</code> yaparak zamanlı uyutucuyu kapatabilir, <code>zenlite.unloader.after-seconds</code> değerini saniye cinsinden değiştirebilir (varsayılan <code>600</code>) veya <code>zenlite.unloader.include-pinned</code> ile sabit sekmeleri dahil edebilirsin.</p>
+              <p>Evet. <code>about:config</code> açıp <code>zenlite.unloader.enabled</code> ayarını <code>false</code> yaparak uyutucuyu kapatabilir, <code>zenlite.unloader.after-seconds</code> (varsayılan <code>300</code>), <code>zenlite.unloader.max-live-tabs</code> (varsayılan <code>4</code>), <code>zenlite.unloader.soft-budget-mb</code> (<code>650</code>) / <code>hard-budget-mb</code> (<code>1000</code>) değerlerini özelleştirebilir veya <code>zenlite.unloader.include-pinned</code> ile sabit sekmeleri dahil edebilirsin.</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Güncellemeler nasıl geliyor? Çerezlerim veya açık oturumlarım silinir mi?</summary>
+            <div class="faq-body">
+              <p>Hayır — profilin ve oturumların uygulama dosyalarından ayrı saklandığı için çerezlerin ve eklentilerin korunur. Yeni Lite derlemeleri kendi güncelleme sunucumuza (<code>zen-updates.nexguard.duckdns.org</code>) bağlıdır ve 4096-bit RSA anahtarıyla imzalanmış GitHub Releases <code>.mar</code> paketlerini uygulama içinden otomatik indirir (<code>app.update.background.enabled: false</code> ile boşta servis çalıştırmadan). Upstream Zen güncelleme çıkardığında ise otomatik takip iş akışı 12 saatte bir kontrol ederek yeni sürümü senkronize etmeye hazırlar.</p>
             </div>
           </details>
 
           <details class="faq-item">
             <summary>Boşta tek sekmede neden RAM sıfıra inmiyor?</summary>
             <div class="faq-body">
-              <p>Gecko tarayıcı çekirdeği, WebRender ve tam Zen arayüzü ilk pencerede belirli bir taban bellek kullanır. Kazanç özellikle 10–30+ sekme açıp gün boyu kullanırken süreç kısıtlaması (<code>webIsolated=1</code>), önbellek limitleri ve zamanlı sekme uyutma sayesinde ortaya çıkar.</p>
+              <p>Gecko tarayıcı çekirdeği, WebRender ve tam Zen arayüzü ilk pencerede belirli bir taban bellek kullanır. Kazanç özellikle çoklu sekme ve uzun oturumlarda süreç kısıtlaması (<code>webIsolated=1</code>), <code>8 MB / 64 MB</code> önbellek limitleri, LRU sekme tavanı ve zaman/bütçe tabanlı sekme uyutma sayesinde ortaya çıkar.</p>
             </div>
           </details>
 
@@ -163,7 +170,7 @@
           <h4>Depo &amp; Derlemeler</h4>
           <ul>
             <li><a href="https://github.com/m3lonxd/zen-browser-lite" target="_blank" rel="noopener">GitHub Deposu</a></li>
-            <li><a href="https://github.com/m3lonxd/zen-browser-lite/releases/tag/v1.25.1b-lite-202612061149" target="_blank" rel="noopener">Sürüm Paketleri</a></li>
+            <li><a data-release-link href="https://github.com/m3lonxd/zen-browser-lite/releases/latest" target="_blank" rel="noopener">Sürüm Paketleri</a></li>
             <li><a href="https://github.com/m3lonxd/zen-browser-lite/actions/workflows/zen-lite-ci.yml" target="_blank" rel="noopener">CI Durumu</a></li>
             <li><a href="https://github.com/m3lonxd/zen-browser-lite/tree/archive/zen-browser-lite-v1" target="_blank" rel="noopener">Arşiv v1 Dalı</a></li>
           </ul>

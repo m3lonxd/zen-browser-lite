@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Mimari &amp; Testler — Zen Browser Lite Doğrulama Sonuçları</title>
-  <meta name="description" content="Zen Browser Lite için çalıştırılan 28 Rust birim testi, 5 çapraz platform hedefi, 22 Gecko GTest ve 10 Node testi sonuçları." />
+  <meta name="description" content="Zen Browser Lite için 31 zen_lite_core Rust testi, 6 scripts-rs testi, 22 Gecko GTest, 16 Node testi ve Linux PSS/RSS bellek karşılaştırma sonuçları." />
   <link rel="icon" type="image/svg+xml" href="assets/zen-logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -79,30 +79,68 @@
       <div class="container">
         <div class="grid-3">
           <article class="card">
-            <div class="stat-value accent num">28 / 28</div>
-            <h3>Rust Çekirdek Testleri</h3>
+            <div class="stat-value accent num">31 + 6</div>
+            <h3>Rust Çekirdek &amp; Scripts</h3>
             <p>
-              <code>zen_lite_core</code> üzerinde sıfır <code>clippy -D warnings</code> uyarısıyla geçer; Oklab matris sabitleri, önbellek tahliyesi, HSL ve imleç sınırları doğrulanır.
+              <code>zen_lite_core</code> (<code>31/31</code>) sıfır <code>clippy -D warnings</code> uyarısıyla geçer; ek olarak <code>rust/scripts-rs</code> (<code>6/6</code>) N-API derleyicisi doğrulanır.
             </p>
           </article>
           <article class="card">
-            <div class="stat-value num">22 / 22</div>
-            <h3>Gecko C++ GTest</h3>
+            <div class="stat-value num">-24.1% PSS</div>
+            <h3>Linux Bellek Kıyaslaması</h3>
             <p>
-              <code>ZenBoostsStyle</code>, <code>ZenBoostsResolveStyleColor</code>, <code>ZenBoostsColorFilter</code> ve <code>ZenBoostsAccentCache</code> <code>libxul</code> içinde doğrulandı.
+              8 ayrı sekmede T=70s boşta + uyutucu sonrası Stock Zen <code>426.6 MiB</code> → Zen Lite <code>323.6 MiB</code> PSS (15 yerine 20 süreçten düşük, <code>-11.6%</code> RSS).
             </p>
           </article>
           <article class="card">
-            <div class="stat-value num">5 Hedef</div>
-            <h3>Çoklu Mimari Kontrolü</h3>
+            <div class="stat-value num">22 + 16 + 1</div>
+            <h3>FFI GTest · Node · MAR</h3>
             <p>
-              <code>x86_64-linux</code>, <code>x86_64/aarch64-windows-msvc</code> ve <code>aarch64/x86_64-apple-darwin</code> hedeflerinde derleme doğrulaması.
+              <code>22/22</code> Gecko <code>libxul</code> GTest, <code>16/16</code> Node testi (Win/macOS/Linux) ve <code>1/1</code> imzalı MAR manifest doğrulaması.
             </p>
           </article>
         </div>
 
         <div class="notice" style="margin-top:22px;">
-          <strong>Gerçekçi bellek notu:</strong> Motor ve arayüz normal Zen / Firefox 162 ile aynı olduğundan boşta tek sekmeli başlangıç belleği normal Zen’e yakındır. Düşük bellek farkı; 10–30+ sekme açık kaldığında süreç sınırlaması (<code>webIsolated=1</code>), önbellek tavanları ve 10 dakikalık otomatik sekme uyutucusu çalıştığında birikerek ortaya çıkar. (Eski 1.24.1b sürümünden kalan v1 betikleri <code>archive/zen-browser-lite-v1</code> dalında arşivlenmiştir.)
+          <strong>Gerçekçi bellek notu:</strong> Motor ve arayüz normal Zen / Firefox 162 ile aynı olduğundan boşta tek sekmeli başlangıç belleği normal Zen’e yakındır. Asıl kazanç çoklu sekmede süreç kısıtlaması (<code>webIsolated=1</code>, <code>keepProcessesAlive.*=0</code>), sıkı önbellek tavanları (<code>8 MB / 64 MB</code>), en fazla <code>4</code> canlı sekme ve <code>650 / 1000 MB</code> bütçeli 5 dakikalık uyutucu çalıştığında birikerek ortaya çıkar. (Eski v1 betikleri <code>archive/zen-browser-lite-v1</code> dalındadır.)
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="kicker">Tekrarlanabilir Linux ölçümü</div>
+          <h2 class="section-title">Stock Zen vs Zen Browser Lite bellek karşılaştırması</h2>
+          <p class="section-lead">
+            <code>scripts/bench_memory_compare.py</code> tarafından 8 yerel <code>127.0.0.1</code> kaynağında (~2.000 DOM düğümü + SVG/Canvas + JS nesnesi) başsız Linux oturumlarında <code>/proc/&lt;pid&gt;/smaps_rollup</code> üzerinden doğrudan ölçüldü.
+          </p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Anlık Görüntü (8 ayrı kaynak, headless)</th>
+                <th>Stock Zen Varsayılanları</th>
+                <th>Zen Browser Lite Varsayılanları</th>
+                <th>Fark</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>T=20s</code> yüklü (PSS / RSS / süreç)</td>
+                <td class="num">825.8 MiB / 2210.5 MiB (19)</td>
+                <td class="num">712.2 MiB / 1598.8 MiB (14)</td>
+                <td class="num"><strong>-13.8% PSS</strong> (-27.7% RSS)</td>
+              </tr>
+              <tr>
+                <td><code>T=70s</code> boşta + uyutucu taraması (PSS / RSS / süreç)</td>
+                <td class="num">426.6 MiB / 702.2 MiB (20)</td>
+                <td class="num">323.6 MiB / 620.7 MiB (15)</td>
+                <td class="num"><strong>-24.1% PSS</strong> (-11.6% RSS)</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
@@ -125,10 +163,16 @@
             </thead>
             <tbody>
               <tr>
-                <td><code>cargo test --offline --locked</code></td>
-                <td>Renk filtresi, 4 yuvalı cache, HSL vurgu, mouse sınırları, smaps_rollup ve 14 unloader bayrağı</td>
-                <td class="num">28 / 28</td>
+                <td><code>zen_lite_core</code> (<code>cargo test --offline --locked</code>)</td>
+                <td>Renk filtresi, 4 yuvalı cache, HSL vurgu, mouse sınırları, smaps_rollup ve 14 unloader bayrağı + bütçe politikaları</td>
+                <td class="num">31 / 31</td>
                 <td><a href="https://github.com/m3lonxd/zen-browser-lite/tree/main/src/zen/rust/zen_lite_core" target="_blank" rel="noopener"><code>zen_lite_core</code></a></td>
+              </tr>
+              <tr>
+                <td><code>rust/scripts-rs</code> (<code>cargo test</code>)</td>
+                <td>Tokens Studio N-API ayrıştırıcı ve 19/19 JS parity kapısı</td>
+                <td class="num">6 / 6</td>
+                <td><a href="https://github.com/m3lonxd/zen-browser-lite/tree/main/rust/scripts-rs" target="_blank" rel="noopener"><code>rust/scripts-rs</code></a></td>
               </tr>
               <tr>
                 <td><code>./mach gtest "Zen*"</code></td>
@@ -137,10 +181,16 @@
                 <td><a href="https://github.com/m3lonxd/zen-browser-lite/tree/main/src/zen/boosts/gtest" target="_blank" rel="noopener"><code>src/zen/boosts/gtest</code></a></td>
               </tr>
               <tr>
-                <td><code>node --test scripts/tests/*.mjs</code></td>
-                <td>Sekme uyutucu, <code>Services.zen</code> bit eşlemesi, token köprüsü, platform mozconfig kontrolleri</td>
-                <td class="num">10 / 10</td>
+                <td><code>node --test scripts/tests/zen_lite_*.test.mjs</code></td>
+                <td>Sekme uyutucu, <code>Services.zen</code> bit eşlemesi, N-API köprüleri, self-hosted updater &amp; platform kontrolleri</td>
+                <td class="num">16 / 16</td>
                 <td><a href="https://github.com/m3lonxd/zen-browser-lite/tree/main/scripts/tests" target="_blank" rel="noopener"><code>scripts/tests</code></a></td>
+              </tr>
+              <tr>
+                <td><code>test_zen_lite_mar_release.py</code> (<code>unittest</code>)</td>
+                <td>Çoklu platform MAR imzalama doğrulaması, <code>update.xml</code> üretimi ve hash bütünlüğü kontrolü</td>
+                <td class="num">1 / 1</td>
+                <td><a href="https://github.com/m3lonxd/zen-browser-lite/blob/main/scripts/tests/test_zen_lite_mar_release.py" target="_blank" rel="noopener"><code>test_zen_lite_mar_release.py</code></a></td>
               </tr>
               <tr>
                 <td><code>tokens-rs</code> doğrulama seti</td>
@@ -168,12 +218,14 @@
         </div>
         <div class="cmd-box">
           <div class="cmd-bar">
-            <span class="cmd-label">Rust + Clippy + Node + Token doğrulaması</span>
+            <span class="cmd-label">Rust + Clippy + Node + Python + Bellek Benchmark</span>
             <button class="copy-btn" type="button">Kopyala</button>
           </div>
           <pre><code>cargo test --manifest-path src/zen/rust/zen_lite_core/Cargo.toml --offline --locked &amp;&amp; \
 cargo clippy --manifest-path src/zen/rust/zen_lite_core/Cargo.toml --offline --locked --all-targets -- -D warnings &amp;&amp; \
-node --test scripts/tests/*.mjs &amp;&amp; npm run tokens -- --check</code></pre>
+node --test scripts/tests/zen_lite_*.test.mjs &amp;&amp; \
+python3 -m unittest discover -s scripts/tests -p "test_*.py" -v &amp;&amp; \
+python3 scripts/bench_memory_compare.py --binary &lt;zen&gt;</code></pre>
         </div>
       </div>
     </section>
@@ -203,7 +255,7 @@ node --test scripts/tests/*.mjs &amp;&amp; npm run tokens -- --check</code></pre
           <h4>Depo &amp; Derlemeler</h4>
           <ul>
             <li><a href="https://github.com/m3lonxd/zen-browser-lite" target="_blank" rel="noopener">GitHub Deposu</a></li>
-            <li><a href="https://github.com/m3lonxd/zen-browser-lite/releases/tag/v1.25.1b-lite-202612061149" target="_blank" rel="noopener">Sürüm Paketleri</a></li>
+            <li><a data-release-link href="https://github.com/m3lonxd/zen-browser-lite/releases/latest" target="_blank" rel="noopener">Sürüm Paketleri</a></li>
             <li><a href="https://github.com/m3lonxd/zen-browser-lite/actions/workflows/zen-lite-ci.yml" target="_blank" rel="noopener">CI Durumu</a></li>
             <li><a href="https://github.com/m3lonxd/zen-browser-lite/actions/workflows/zen-lite-release.yml" target="_blank" rel="noopener">Release İş Akışı</a></li>
           </ul>
