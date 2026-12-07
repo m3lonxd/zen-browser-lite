@@ -2,10 +2,11 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-*.patch linguist-language=C++
+*.patch linguist-generated=true
 *.d.ts linguist-language=TypeScript
 
-src/zen/tests/** linguist-language=C++
+src/zen/tests/** linguist-vendored
+tools/virustotal-checker/src/json.hpp linguist-vendored
 
 *.patch text eol=lf
 *.css text eol=lf
