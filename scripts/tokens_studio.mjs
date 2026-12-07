@@ -1,3 +1,9 @@
+// >>> rust-anything: scripts-rs is on. `rust-anything disable ../rust/scripts-rs` removes this block.
+// @ts-ignore
+const __rustAnything_scripts_rs = ((p) => p && p.env.RUST_ANYTHING_MODE !== 'old' && p.env.RUST_ANYTHING_UNIT_SCRIPTS !== 'original' && (() => { try { const m = p.getBuiltinModule('node:module'); const at = p.getBuiltinModule('node:path').join(import.meta.dirname, "../rust/scripts-rs/index.cjs"); return m.createRequire(at)(at) } catch (e) { if (p.env.RUST_ANYTHING_MODE === 'new') throw e } })())(globalThis.process)
+// @ts-ignore
+if (__rustAnything_scripts_rs) { preferFirefoxColor = __rustAnything_scripts_rs.preferFirefoxColor; buildStudioFile = __rustAnything_scripts_rs.buildStudioFile; formatTokensFile = __rustAnything_scripts_rs.formatTokensFile; importStudioTokens = __rustAnything_scripts_rs.importStudioTokens }
+// <<< rust-anything: scripts-rs
 // This Source Code Form is subject to the terms of the Mozilla Public
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.

@@ -12,6 +12,8 @@ import test from "node:test";
 
 const tokens = new URL("../../src/zen/tokens/tokens.mjs", import.meta.url);
 const wrapper = new URL("../../rust/tokens-rs/index.cjs", import.meta.url);
+const tokensStudio = new URL("../tokens_studio.mjs", import.meta.url);
+const scriptsWrapper = new URL("../../rust/scripts-rs/index.cjs", import.meta.url);
 
 test("relocatable token bridge falls back without a binary and passes the caller's directory to both wires", async t => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "zen-lite-tokens-")));
@@ -69,4 +71,54 @@ test("relocatable token bridge falls back without a binary and passes the caller
   process.env.RUST_ANYTHING_MODE = "old";
   const old = await import(`${source}?forced-js`);
   assert.deepEqual(old.mergeZenTokens({ space: [] }), mergeZenTokens({ space: [] }));
+});
+
+test("scripts-rs bridge falls back cleanly without .node and matches RUST_ANYTHING_MODE=old", async t => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "zen-lite-scripts-")));
+  const oldMode = process.env.RUST_ANYTHING_MODE;
+  const oldUnit = process.env.RUST_ANYTHING_UNIT_SCRIPTS;
+  t.after(() => {
+    delete process.env.RUST_ANYTHING_MODE;
+    delete process.env.RUST_ANYTHING_UNIT_SCRIPTS;
+    if (oldMode !== undefined) process.env.RUST_ANYTHING_MODE = oldMode;
+    if (oldUnit !== undefined) process.env.RUST_ANYTHING_UNIT_SCRIPTS = oldUnit;
+    rmSync(root, { recursive: true });
+  });
+
+  const scriptsDir = join(root, "scripts");
+  const tokensDir = join(root, "src", "zen", "tokens");
+  const addonDir = join(root, "rust", "scripts-rs");
+  for (const dir of [scriptsDir, tokensDir, addonDir]) mkdirSync(dir, { recursive: true });
+  copyFileSync(tokensStudio, join(scriptsDir, "tokens_studio.mjs"));
+  copyFileSync(tokens, join(tokensDir, "tokens.mjs"));
+  copyFileSync(scriptsWrapper, join(addonDir, "index.cjs"));
+  writeFileSync(join(tokensDir, "base.tokens.json"), '{"space":{"--zen-gap":{"value":"8px"}}}');
+
+  delete process.env.RUST_ANYTHING_MODE;
+  delete process.env.RUST_ANYTHING_UNIT_SCRIPTS;
+  const isoUrl = pathToFileURL(join(scriptsDir, "tokens_studio.mjs")).href;
+
+  const fallback = await import(`${isoUrl}?without-addon`);
+  assert.equal(fallback.preferFirefoxColor("#ffffff80"), "var(--color-white-alpha-50)");
+  assert.equal(fallback.preferFirefoxColor("white"), "white");
+  const sample = { space: { "--zen-gap": { value: "8px" } } };
+  assert.equal(
+    fallback.formatTokensFile(sample),
+    '{\n  "space": {\n    "--zen-gap": { "value": "8px" }\n  }\n}\n'
+  );
+  assert.ok(fallback.buildStudioFile().includes('"zen-gap"'));
+
+  process.env.RUST_ANYTHING_MODE = "new";
+  await assert.rejects(import(`${isoUrl}?required-addon`), { code: "MODULE_NOT_FOUND" });
+
+  process.env.RUST_ANYTHING_MODE = "old";
+  const jsOnly = await import(`${tokensStudio.href}?forced-old`);
+  delete process.env.RUST_ANYTHING_MODE;
+  const current = await import(`${tokensStudio.href}?default-or-rust`);
+
+  for (const input of ["#ffffff80", "rgba(0%, 0%, 0%, 10%)", "white", "not-a-color"]) {
+    assert.equal(current.preferFirefoxColor(input), jsOnly.preferFirefoxColor(input));
+  }
+  assert.equal(current.formatTokensFile(sample), jsOnly.formatTokensFile(sample));
+  assert.equal(current.buildStudioFile(), jsOnly.buildStudioFile());
 });

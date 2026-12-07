@@ -1,0 +1,39 @@
+{
+  "unit": "scripts/",
+  "files": 33,
+  "fingerprint": "3a5f880dfafe0f0d",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true
+  },
+  "cases": 269,
+  "cases_hash": "d9bdd69782416d5e",
+  "coverage": {
+    "lines": 932,
+    "reached": 451,
+    "files": [
+      {
+        "file": "rust/tokens-rs/index.cjs",
+        "lines": 296,
+        "reached": 26,
+        "missed": "12-14, 16-34, 37-50, 53-55, 57-61, 74-91, 93-144, 146-173, 175-250, 252-253, 255-281, 283-305"
+      },
+      {
+        "file": "scripts/tokens_studio.mjs",
+        "lines": 504,
+        "reached": 335,
+        "missed": "82-83, 92-93, 128-132, 186-187, 194-210, 212-216, 244-245, 299-300, 342-356, 369-370, 373-377, 381-390, 399-426, 437-445, 457-459, 462-474, 478-502, 506-523, 526-529"
+      },
+      {
+        "file": "src/zen/tokens/tokens.mjs",
+        "lines": 132,
+        "reached": 90,
+        "missed": "14-15, 62-63, 66-69, 71-74, 78-81, 106-110, 119-139"
+      }
+    ]
+  },
+  "generated": 269,
+  "dropped": 0,
+  "inapplicable": 0
+}

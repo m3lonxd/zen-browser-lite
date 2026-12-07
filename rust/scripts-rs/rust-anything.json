@@ -1,0 +1,78 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "scripts/",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "scripts-rs",
+  "exports": [
+    {
+      "name": "preferFirefoxColor",
+      "file": "scripts/tokens_studio.mjs",
+      "line": 114,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "buildStudioFile",
+      "file": "scripts/tokens_studio.mjs",
+      "line": 260,
+      "params": [],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "formatTokensFile",
+      "file": "scripts/tokens_studio.mjs",
+      "line": 322,
+      "params": [
+        {
+          "name": "groups",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "importStudioTokens",
+      "file": "scripts/tokens_studio.mjs",
+      "line": 428,
+      "params": [
+        {
+          "name": "source",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true
+}
