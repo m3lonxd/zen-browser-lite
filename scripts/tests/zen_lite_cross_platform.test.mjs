@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
@@ -55,7 +56,7 @@ test("Windows, macOS and Linux launchers isolate remoting identity and profile",
   }
 });
 
-test("GitHub Actions release & CI workflows use free runners and build .exe + .dmg + Linux", () => {
+test("GitHub Actions release, CI & watcher workflows use free runners and self-hosted updater", () => {
   const ci = fs.readFileSync(
     path.join(ROOT, ".github/workflows/zen-lite-ci.yml"),
     "utf8"
@@ -64,7 +65,11 @@ test("GitHub Actions release & CI workflows use free runners and build .exe + .d
     path.join(ROOT, ".github/workflows/zen-lite-release.yml"),
     "utf8"
   );
-  for (const content of [ci, rel]) {
+  const watch = fs.readFileSync(
+    path.join(ROOT, ".github/workflows/zen-lite-upstream-watch.yml"),
+    "utf8"
+  );
+  for (const content of [ci, rel, watch]) {
     assert.ok(
       !content.toLowerCase().includes("blacksmith"),
       "Workflows must use free standard GitHub runners, not blacksmith"
@@ -79,6 +84,30 @@ test("GitHub Actions release & CI workflows use free runners and build .exe + .d
   assert.ok(rel.includes("zen-lite-win-") && rel.includes("installer.exe"));
   assert.ok(rel.includes("zen-lite-macos-") && rel.includes(".dmg"));
   assert.ok(rel.includes("zen-lite-linux-"));
+  assert.ok(rel.includes("zen_lite_mar_release.py"));
+  assert.ok(rel.includes("zen-updates.nexguard.duckdns.org"));
+  assert.ok(watch.includes("zen-browser/desktop"));
+  assert.ok(watch.includes("zen-updates.nexguard.duckdns.org"));
+});
+
+test("surfer.json and public_key.der bind updates to Zen Browser Lite self-hosted server", () => {
+  const surfer = JSON.parse(
+    fs.readFileSync(path.join(ROOT, "surfer.json"), "utf8")
+  );
+  assert.equal(surfer.updateHostname, "zen-updates.nexguard.duckdns.org");
+  assert.equal(surfer.brands.release.release.github.repo, "m3lonxd/zen-browser-lite");
+  assert.equal(surfer.brands.twilight.release.github.repo, "m3lonxd/zen-browser-lite");
+
+  const derBytes = fs.readFileSync(path.join(ROOT, "build/signing/public_key.der"));
+  const sha256 = crypto.createHash("sha256").update(derBytes).digest("hex");
+  assert.equal(
+    sha256,
+    "460adb305b0f1297782ec54023b1712ef0560b7a13207ea145db9c95fca03852"
+  );
+  assert.notEqual(
+    sha256,
+    "036b2d0fb6d081023463ff4b26bbb48a8ec330414ab1eb36999d953d8523aa8b"
+  );
 });
 
 test("all platform mozconfigs are present and not ignored by git", () => {

@@ -2,6 +2,6 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-# Zen Browser Lite ships updates via Zen Browser Lite releases rather than upstream updates.zen-browser.app.
+# Notifications point to zen-updates.nexguard.duckdns.org signed with Zen Browser Lite's MAR key.
 - name: zen.updates.show-update-notification
-  value: false
+  value: true

@@ -95,9 +95,12 @@ command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t 
 command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 || true
 command -v kbuildsycoca5 >/dev/null 2>&1 && kbuildsycoca5 || true
 
-if [[ -w "$BIN_DIR" && ! -e "$BIN_DIR/distribution/policies.json" ]]; then
-  mkdir -p "$BIN_DIR/distribution"
-  cat > "$BIN_DIR/distribution/policies.json" <<'EOF'
+if [[ -f "$BIN_DIR/application.ini" ]] && grep -q "updates.zen-browser.app" "$BIN_DIR/application.ini"; then
+  # Legacy Lite builds that still point at upstream Zen must keep updates locked
+  # until the user upgrades to a self-signed zen-updates build.
+  if [[ -w "$BIN_DIR" && ! -e "$BIN_DIR/distribution/policies.json" ]]; then
+    mkdir -p "$BIN_DIR/distribution"
+    cat > "$BIN_DIR/distribution/policies.json" <<'EOF'
 {
   "policies": {
     "DisableAppUpdate": true,
@@ -106,6 +109,7 @@ if [[ -w "$BIN_DIR" && ! -e "$BIN_DIR/distribution/policies.json" ]]; then
   }
 }
 EOF
+  fi
 fi
 
 echo "Installed $LOCAL_BIN/zen-lite and $APPS_DIR/zen-lite.desktop"

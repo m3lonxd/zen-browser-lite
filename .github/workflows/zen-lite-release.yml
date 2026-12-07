@@ -217,12 +217,31 @@ jobs:
           cp scripts/launchers/zen-lite.ps1 scripts/launchers/install-windows.ps1 out-win/
           ls -lh out-win/
 
+          if [[ -s "dist/output.mar" && -d "dist/update" ]]; then
+            mkdir -p out-win-mar
+            MAR_NAME="windows.mar"
+            if [[ "${{ matrix.arch }}" == "aarch64" ]]; then
+              MAR_NAME="windows-arm64.mar"
+            fi
+            cp "dist/output.mar" "out-win-mar/${MAR_NAME}"
+            cp -a "dist/update" "out-win-mar/update"
+            ls -lh out-win-mar/
+          fi
+
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
           name: zen-lite-windows-${{ matrix.arch }}
           path: out-win/
           retention-days: 14
+
+      - name: Upload Windows MAR staging artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mar-staging-windows-${{ matrix.arch }}
+          path: out-win-mar/
+          retention-days: 1
+          if-no-files-found: ignore
 
   build-macos:
     name: macOS (${{ matrix.arch }}) [.dmg]
@@ -354,6 +373,9 @@ jobs:
           fi
           cp "$DMG_FILE" "out-mac/zen-lite-macos-${{ matrix.arch }}.dmg"
           cp scripts/launchers/install-macos.sh out-mac/
+          if [[ -d "dist/update" ]]; then
+            cp -a "dist/update" "out-mac/update"
+          fi
           ls -lh out-mac/
 
       - name: Upload macOS artifacts (unsigned raw)
@@ -468,12 +490,47 @@ jobs:
           cp scripts/launchers/install-linux.sh out-linux/
           ls -lh out-linux/
 
+          if [[ -s "dist/output.mar" && -d "dist/update" ]]; then
+            mkdir -p out-linux-mar
+            cp "dist/output.mar" "out-linux-mar/linux.mar"
+            cp -a "dist/update" "out-linux-mar/update"
+            ls -lh out-linux-mar/
+          fi
+
+          mkdir -p out-mar-tools
+          OBJ_DIST="engine/obj-x86_64-pc-linux-gnu/dist"
+          if [[ -f "$OBJ_DIST/bin/signmar" && -f "$OBJ_DIST/host/bin/mar" ]]; then
+            cp "$OBJ_DIST/bin/signmar" out-mar-tools/
+            cp "$OBJ_DIST"/bin/*.so out-mar-tools/ 2>/dev/null || true
+            cp "$OBJ_DIST/host/bin/mar" out-mar-tools/
+            cp engine/tools/update-packaging/make_full_update.sh out-mar-tools/
+            cp engine/tools/update-packaging/common.sh out-mar-tools/
+            chmod +x out-mar-tools/signmar out-mar-tools/mar out-mar-tools/make_full_update.sh
+            ls -lh out-mar-tools/
+          fi
+
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
         with:
           name: zen-lite-linux-x86_64
           path: out-linux/
           retention-days: 14
+
+      - name: Upload Linux MAR staging artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mar-staging-linux-x86_64
+          path: out-linux-mar/
+          retention-days: 1
+          if-no-files-found: ignore
+
+      - name: Upload MAR signing & packaging tools
+        uses: actions/upload-artifact@v4
+        with:
+          name: mar-staging-tools
+          path: out-mar-tools/
+          retention-days: 1
+          if-no-files-found: ignore
 
   verify-windows:
     name: Verify Windows (x86_64) [native launch]
@@ -625,6 +682,12 @@ jobs:
             if [[ "$ARCH" == "aarch64" ]]; then
               cp "raw-macos-aarch64/install-macos.sh" "out-mac-${ARCH}/"
             fi
+            if [[ -d "raw-macos-${ARCH}/update" ]]; then
+              mkdir -p "out-mac-mar-${ARCH}"
+              COPYFILE_DISABLE=1 tar -C "/tmp/stage-${ARCH}" -cf - "${APP_NAME}" | gzip -1 > "out-mac-mar-${ARCH}/signed-app.tar.gz"
+              cp -a "raw-macos-${ARCH}/update" "out-mac-mar-${ARCH}/update"
+              ls -lh "out-mac-mar-${ARCH}/signed-app.tar.gz"
+            fi
             rm -rf "/tmp/stage-${ARCH}" "/tmp/dmg-src-${ARCH}"
           done
 
@@ -641,6 +704,22 @@ jobs:
           name: zen-lite-macos-x86_64
           path: out-mac-x86_64/
           retention-days: 14
+
+      - name: Upload macOS aarch64 MAR staging bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: mar-staging-macos-aarch64
+          path: out-mac-mar-aarch64/
+          retention-days: 1
+          if-no-files-found: ignore
+
+      - name: Upload macOS x86_64 MAR staging bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: mar-staging-macos-x86_64
+          path: out-mac-mar-x86_64/
+          retention-days: 1
+          if-no-files-found: ignore
 
   verify-linux:
     name: Verify Linux (x86_64) [native launch]
@@ -697,17 +776,116 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        id: reltag
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "${{ github.event_name }}" != "push" ]]; then
+            TAG="v${{ inputs.display_version || '1.25.1b-lite' }}-$(date +%Y%m%d%H%M)"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
       - name: Download built artifacts
         uses: actions/download-artifact@v4
         with:
           pattern: zen-lite-*
           path: release-files
 
-      - name: Prepare checksums and release tag
+      - name: Download MAR staging & signing tools
+        uses: actions/download-artifact@v4
+        with:
+          pattern: mar-staging-*
+          path: mar-raw
+          merge-multiple: false
+
+      - name: Prepare installers in flat-release
         run: |
           set -euo pipefail
           mkdir -p flat-release
           find release-files -type f -exec cp {} flat-release/ \;
+          ls -lh flat-release/
+
+      - name: Sign MAR updates & build update.xml manifests
+        env:
+          TAG: ${{ steps.reltag.outputs.tag }}
+          ZEN_SIGNING_CERT_PEM_BASE64: ${{ secrets.ZEN_SIGNING_CERT_PEM_BASE64 }}
+          ZEN_SIGNING_PRIVATE_KEY_PEM_BASE64: ${{ secrets.ZEN_SIGNING_PRIVATE_KEY_PEM_BASE64 }}
+          ZEN_MAR_SIGNING_PASSWORD: ${{ secrets.ZEN_MAR_SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ ! -f "mar-raw/mar-staging-tools/signmar" || -z "${ZEN_SIGNING_PRIVATE_KEY_PEM_BASE64:-}" ]]; then
+            echo "Skipping MAR signing (MAR tools or signing secret unavailable)"
+            exit 0
+          fi
+
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y \
+            libnss3-tools xz-utils openssl openssh-client
+
+          chmod +x \
+            mar-raw/mar-staging-tools/signmar \
+            mar-raw/mar-staging-tools/mar \
+            mar-raw/mar-staging-tools/make_full_update.sh
+
+          mkdir -p mar-staging site-payload
+          if [[ -s "mar-raw/mar-staging-linux-x86_64/linux.mar" && -d "mar-raw/mar-staging-linux-x86_64/update" ]]; then
+            mkdir -p mar-staging/linux-x86_64
+            cp "mar-raw/mar-staging-linux-x86_64/linux.mar" mar-staging/linux-x86_64/
+            cp -a "mar-raw/mar-staging-linux-x86_64/update" mar-staging/linux-x86_64/
+          fi
+          if [[ -s "mar-raw/mar-staging-windows-x86_64/windows.mar" && -d "mar-raw/mar-staging-windows-x86_64/update" ]]; then
+            mkdir -p mar-staging/windows-x86_64
+            cp "mar-raw/mar-staging-windows-x86_64/windows.mar" mar-staging/windows-x86_64/
+            cp -a "mar-raw/mar-staging-windows-x86_64/update" mar-staging/windows-x86_64/
+          fi
+          if [[ -s "mar-raw/mar-staging-windows-aarch64/windows-arm64.mar" && -d "mar-raw/mar-staging-windows-aarch64/update" ]]; then
+            mkdir -p mar-staging/windows-arm64
+            cp "mar-raw/mar-staging-windows-aarch64/windows-arm64.mar" mar-staging/windows-arm64/
+            cp -a "mar-raw/mar-staging-windows-aarch64/update" mar-staging/windows-arm64/
+          fi
+
+          for MAC_ARCH in aarch64 x86_64; do
+            KEY="macos-${MAC_ARCH}"
+            OUT_MAR="macos-${MAC_ARCH}.mar"
+            if [[ "$MAC_ARCH" == "x86_64" ]]; then
+              KEY="macos-x64"
+              OUT_MAR="macos-x64.mar"
+            fi
+            SRC_DIR="mar-raw/mar-staging-macos-${MAC_ARCH}"
+            if [[ -s "$SRC_DIR/signed-app.tar.gz" && -d "$SRC_DIR/update" ]]; then
+              mkdir -p "mar-staging/${KEY}" "/tmp/mac-extract-${MAC_ARCH}"
+              tar --no-same-owner -xzf "$SRC_DIR/signed-app.tar.gz" -C "/tmp/mac-extract-${MAC_ARCH}"
+              APP_BUNDLE=$(find "/tmp/mac-extract-${MAC_ARCH}" -maxdepth 1 -type d -name '*.app' | head -n 1 || true)
+              test -d "$APP_BUNDLE"
+              APP_VER=$(python3 -c 'import sys, xml.etree.ElementTree as ET; from pathlib import Path; x = next(Path(sys.argv[1]).rglob("update.xml")); print(ET.parse(x).getroot().find("update").attrib["appVersion"])' "$SRC_DIR/update")
+              cp -a "$SRC_DIR/update" "mar-staging/${KEY}/update"
+              MAR="$(pwd)/mar-raw/mar-staging-tools/mar" \
+              MOZ_PRODUCT_VERSION="$APP_VER" \
+              MAR_CHANNEL_ID="release" \
+              bash "$(pwd)/mar-raw/mar-staging-tools/make_full_update.sh" \
+                "$(pwd)/mar-staging/${KEY}/${OUT_MAR}" \
+                "$APP_BUNDLE" \
+                "zen"
+              rm -rf "/tmp/mac-extract-${MAC_ARCH}"
+            fi
+          done
+
+          python3 scripts/zen_lite_mar_release.py \
+            --tag "$TAG" \
+            --repo "${{ github.repository }}" \
+            --mar-dir mar-staging \
+            --out-mar-dir flat-release \
+            --out-site-dir site-payload \
+            --signmar mar-raw/mar-staging-tools/signmar \
+            --public-key build/signing/public_key.der
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          set -euo pipefail
           cd flat-release
           sha256sum * > SHA256SUMS.txt
           ls -lh
@@ -715,13 +893,46 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.reltag.outputs.tag }}
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          if [[ "${{ github.event_name }}" != "push" ]]; then
-            TAG="v${{ inputs.display_version || '1.25.1b-lite' }}-$(date +%Y%m%d%H%M)"
-          fi
           gh release create "$TAG" flat-release/* \
             --title "Zen Browser Lite $TAG" \
-            --notes "Cross-platform Zen Browser Lite build with authentic Zen UI, expanded 6-module zero-dep Rust core (zen_lite_core + tokens-rs), live Services.zen XPIDL tab unloader & cross-platform process memory metrics, ad-hoc codesigned macOS DMGs, and native headless launch verification on Windows 11, Apple Silicon macOS, and Linux." \
+            --notes "Cross-platform Zen Browser Lite build with authentic Zen UI, expanded 6-module zero-dep Rust core (zen_lite_core + tokens-rs), live Services.zen XPIDL tab unloader & cross-platform process memory metrics, signed MAR auto-updates, ad-hoc codesigned macOS DMGs, and native headless launch verification on Windows 11, Apple Silicon macOS, and Linux." \
             --repo "${{ github.repository }}"
+
+      - name: Deploy update.xml manifests to zen-updates.nexguard.duckdns.org
+        env:
+          TAG: ${{ steps.reltag.outputs.tag }}
+          ZEN_UPDATES_SSH_KEY: ${{ secrets.ZEN_UPDATES_SSH_KEY }}
+          ZEN_UPDATES_SSH_HOST: ${{ secrets.ZEN_UPDATES_SSH_HOST }}
+          ZEN_UPDATES_SSH_PORT: ${{ secrets.ZEN_UPDATES_SSH_PORT }}
+          ZEN_UPDATES_SSH_USER: ${{ secrets.ZEN_UPDATES_SSH_USER }}
+          ZEN_UPDATES_SSH_KNOWN_HOSTS: ${{ secrets.ZEN_UPDATES_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          if [[ ! -d "site-payload/updates" || -z "${ZEN_UPDATES_SSH_KEY:-}" ]]; then
+            echo "Skipping update.xml deploy (manifests or deploy SSH secret unavailable)"
+            exit 0
+          fi
+
+          mkdir -p /tmp/zen-ssh
+          chmod 700 /tmp/zen-ssh
+          trap 'rm -rf /tmp/zen-ssh' EXIT
+          printf '%s\n' "$ZEN_UPDATES_SSH_KEY" > /tmp/zen-ssh/key
+          printf '%s\n' "$ZEN_UPDATES_SSH_KNOWN_HOSTS" > /tmp/zen-ssh/known_hosts
+          chmod 600 /tmp/zen-ssh/key
+          chmod 644 /tmp/zen-ssh/known_hosts
+
+          tar -C site-payload -czf - . | \
+            ssh -i /tmp/zen-ssh/key \
+              -o UserKnownHostsFile=/tmp/zen-ssh/known_hosts \
+              -o StrictHostKeyChecking=yes \
+              -o IdentitiesOnly=yes \
+              -p "${ZEN_UPDATES_SSH_PORT}" \
+              "${ZEN_UPDATES_SSH_USER}@${ZEN_UPDATES_SSH_HOST}"
+
+          curl -fsSL https://zen-updates.nexguard.duckdns.org/latest.json | grep -F "\"${TAG}\""
+          if [[ -f "site-payload/updates/browser/Linux_x86_64-gcc3/release/update.xml" ]]; then
+            curl -fsSL https://zen-updates.nexguard.duckdns.org/updates/browser/Linux_x86_64-gcc3/release/update.xml | grep -F "/${TAG}/linux.mar"
+          fi

@@ -136,9 +136,10 @@
 - name: browser.urlbar.speculativeConnect.enabled
   value: false
 
-# --- Upstream updater guard (prevent stock Zen MAR from overwriting Lite) ----
+# --- Self-hosted Zen Browser Lite auto-updater -------------------------------
 - name: app.update.auto
-  value: false
+  value: true
 
+# Keep background OS service updater disabled to avoid idle memory overhead.
 - name: app.update.background.enabled
   value: false

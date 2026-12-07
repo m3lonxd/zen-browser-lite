@@ -1,0 +1,151 @@
+name: Zen Lite Upstream Release Watcher
+
+on:
+  schedule:
+    - cron: "0 */12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  watch-upstream:
+    name: Check upstream zen-browser/desktop releases
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check upstream release and prepare sync PR or conflict issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          UPSTREAM_JSON=$(curl -fsSL "https://api.github.com/repos/zen-browser/desktop/releases/latest")
+          UPSTREAM_TAG=$(printf '%s' "$UPSTREAM_JSON" | jq -r '.tag_name // empty')
+          UPSTREAM_URL=$(printf '%s' "$UPSTREAM_JSON" | jq -r '.html_url // empty')
+          if [[ -z "$UPSTREAM_TAG" ]]; then
+            echo "Could not query upstream latest release tag." >&2
+            exit 1
+          fi
+
+          CURRENT_VERSION=$(python3 -c '
+          import json
+          data = json.load(open("surfer.json", encoding="utf-8"))
+          print(data["brands"]["release"]["release"]["displayVersion"])
+          ')
+
+          STRIPPED_TAG="${UPSTREAM_TAG#v}"
+          echo "Current surfer displayVersion: $CURRENT_VERSION"
+          echo "Upstream latest release tag:  $UPSTREAM_TAG"
+          if [[ "$UPSTREAM_TAG" == "$CURRENT_VERSION" || "$STRIPPED_TAG" == "$CURRENT_VERSION" ]]; then
+            echo "Already synced with upstream release $UPSTREAM_TAG."
+            exit 0
+          fi
+
+          SYNC_BRANCH="upstream-sync/${UPSTREAM_TAG}"
+          OPEN_PR=$(gh pr list --repo "${{ github.repository }}" --state open --head "$SYNC_BRANCH" --json number --jq '.[0].number // empty')
+          if [[ -n "$OPEN_PR" ]]; then
+            echo "Sync PR #$OPEN_PR already open for $UPSTREAM_TAG."
+            exit 0
+          fi
+
+          ISSUE_TITLE="Upstream Zen ${UPSTREAM_TAG} released — sync needed"
+          OPEN_ISSUE=$(gh issue list --repo "${{ github.repository }}" --state open --search "Upstream Zen ${UPSTREAM_TAG} released in:title" --json number,title --jq --arg t "$ISSUE_TITLE" 'map(select(.title == $t)) | .[0].number // empty')
+          if [[ -n "$OPEN_ISSUE" ]]; then
+            echo "Tracking issue #$OPEN_ISSUE already open for $UPSTREAM_TAG."
+            exit 0
+          fi
+
+          PRE_PUBKEY_SHA=$(sha256sum build/signing/public_key.der | awk '{print $1}')
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git fetch https://github.com/zen-browser/desktop.git "refs/tags/${UPSTREAM_TAG}:refs/tags/upstream-${UPSTREAM_TAG}"
+          git checkout -b "$SYNC_BRANCH"
+
+          set +e
+          git merge --no-commit --no-ff "upstream-${UPSTREAM_TAG}"
+          MERGE_RC=$?
+          set -e
+
+          if [[ "$MERGE_RC" -eq 0 ]]; then
+            # Preserve Zen Browser Lite's MAR signing cert and update endpoint configuration.
+            git checkout main -- build/signing/public_key.der
+            POST_PUBKEY_SHA=$(sha256sum build/signing/public_key.der | awk '{print $1}')
+            if [[ "$PRE_PUBKEY_SHA" != "$POST_PUBKEY_SHA" ]]; then
+              echo "public_key.der hash changed unexpectedly!" >&2
+              exit 1
+            fi
+
+            python3 - <<'PY_EOF'
+          import json
+          from pathlib import Path
+
+          p = Path("surfer.json")
+          data = json.loads(p.read_text(encoding="utf-8"))
+          data["brands"]["release"]["release"]["github"] = {"repo": "m3lonxd/zen-browser-lite"}
+          data["brands"]["twilight"]["release"]["github"] = {"repo": "m3lonxd/zen-browser-lite"}
+          data["updateHostname"] = "zen-updates.nexguard.duckdns.org"
+          p.write_text(json.dumps(data, indent=2), encoding="utf-8")
+          PY_EOF
+
+            git add -A
+            git commit -m "chore(upstream): sync Zen Browser ${UPSTREAM_TAG}"
+            git push -u origin "$SYNC_BRANCH"
+
+            NEXT_LITE_TAG="v${STRIPPED_TAG}-lite"
+            gh pr create \
+              --repo "${{ github.repository }}" \
+              --base main \
+              --head "$SYNC_BRANCH" \
+              --title "chore(upstream): sync Zen Browser ${UPSTREAM_TAG}" \
+              --body "Automated upstream sync for Zen Browser **${UPSTREAM_TAG}** (${UPSTREAM_URL}).
+
+          ### Preserved Lite Configuration
+          - \`build/signing/public_key.der\` preserved (SHA-256: \`${POST_PUBKEY_SHA}\`)
+          - \`surfer.json\` keeps \`updateHostname: \"zen-updates.nexguard.duckdns.org\"\` and \`github.repo: \"m3lonxd/zen-browser-lite\"\`
+
+          ### Next Steps
+          1. Wait for **Zen Lite CI** checks on this PR to pass.
+          2. Merge this PR into \`main\`.
+          3. Push release tag \`${NEXT_LITE_TAG}\` to build installers, sign MAR updates, create the GitHub Release, and publish \`update.xml\` manifests:
+          \`\`\`bash
+          git checkout main && git pull
+          git tag ${NEXT_LITE_TAG}
+          git push origin ${NEXT_LITE_TAG}
+          \`\`\`"
+          else
+            CONFLICTS=$(git diff --name-only --diff-filter=U || true)
+            git merge --abort || true
+            git checkout main
+
+            NEXT_LITE_TAG="v${STRIPPED_TAG}-lite"
+            gh issue create \
+              --repo "${{ github.repository }}" \
+              --title "$ISSUE_TITLE" \
+              --body "Upstream Zen Browser **${UPSTREAM_TAG}** was released (${UPSTREAM_URL}), and an automatic merge into \`main\` hit conflicts.
+
+          ### Conflicting Files
+          \`\`\`
+          ${CONFLICTS:-<unknown>}
+          \`\`\`
+
+          ### Manual Sync Commands
+          \`\`\`bash
+          git checkout main && git pull
+          git checkout -b ${SYNC_BRANCH}
+          git fetch https://github.com/zen-browser/desktop.git tag ${UPSTREAM_TAG}
+          git merge --no-ff FETCH_HEAD
+          # Resolve conflicts while preserving build/signing/public_key.der and surfer.json Lite updateHostname/repo
+          git commit -m \"chore(upstream): sync Zen Browser ${UPSTREAM_TAG}\"
+          \`\`\`
+
+          After merging into \`main\`, publish the Lite update by pushing tag \`${NEXT_LITE_TAG}\`."
+          fi

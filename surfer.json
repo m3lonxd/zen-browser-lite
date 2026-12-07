@@ -22,7 +22,7 @@
       "release": {
         "displayVersion": "1.25.1b",
         "github": {
-          "repo": "zen-browser/desktop"
+          "repo": "m3lonxd/zen-browser-lite"
         },
         "archives": {
           "windows": "windows.mar",
@@ -42,7 +42,7 @@
       "release": {
         "displayVersion": "1.26t",
         "github": {
-          "repo": "zen-browser/desktop"
+          "repo": "m3lonxd/zen-browser-lite"
         }
       }
     }
@@ -53,5 +53,5 @@
     ],
     "licenseType": "MPL-2.0"
   },
-  "updateHostname": "updates.zen-browser.app"
+  "updateHostname": "zen-updates.nexguard.duckdns.org"
 }
