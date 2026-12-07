@@ -62,21 +62,25 @@ EOF
 chmod +x "$LOCAL_BIN/zen-lite"
 
 ICON_VALUE="zen-lite"
-if [[ ! -f "$ICON_DIR/zen-lite.svg" ]]; then
-  SRC_ICON="$BIN_DIR/browser/chrome/icons/default/default128.png"
+OFFICIAL_ICON="$BIN_DIR/browser/chrome/icons/default/default128.png"
+if [[ -f "$OFFICIAL_ICON" ]]; then
+  ICON_VALUE="$OFFICIAL_ICON"
+fi
+for size in 16 32 48 64 128; do
+  SRC_ICON="$BIN_DIR/browser/chrome/icons/default/default${size}.png"
   if [[ -f "$SRC_ICON" ]]; then
-    ICON_PNG_DIR="$HOME/.local/share/icons/hicolor/128x128/apps"
+    ICON_PNG_DIR="$HOME/.local/share/icons/hicolor/${size}x${size}/apps"
     mkdir -p "$ICON_PNG_DIR"
     cp "$SRC_ICON" "$ICON_PNG_DIR/zen-lite.png"
   fi
-fi
+done
 
 cat > "$APPS_DIR/zen-lite.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Zen Browser Lite
 GenericName=Web Browser
-Comment=Low-memory Zen Browser build with Rust core
+Comment=Unofficial low-memory Zen Browser build with Rust core
 Exec=$LOCAL_BIN/zen-lite %u
 Icon=$ICON_VALUE
 Terminal=false
@@ -87,6 +91,7 @@ StartupNotify=true
 EOF
 
 update-desktop-database "$APPS_DIR" 2>/dev/null || true
+command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
 command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 || true
 command -v kbuildsycoca5 >/dev/null 2>&1 && kbuildsycoca5 || true
 

@@ -12,6 +12,8 @@
 
 **100% authentic [Zen Browser](https://github.com/zen-browser/desktop) interface, lighter memory footprint, and hot native modules ported to zero-dependency Rust.**
 
+> **Unofficial, non-commercial community fork.** Not affiliated with, endorsed by, or sponsored by the Zen Browser team or Mozilla.
+
 [![Website](https://img.shields.io/badge/website-zenbrowserlite.vercel.app-E37664)](https://zenbrowserlite.vercel.app/)
 [![Zen Lite CI](https://github.com/m3lonxd/zen-browser-lite/actions/workflows/zen-lite-ci.yml/badge.svg)](https://github.com/m3lonxd/zen-browser-lite/actions/workflows/zen-lite-ci.yml)
 [![Cross-Platform Builds](https://github.com/m3lonxd/zen-browser-lite/actions/workflows/zen-lite-release.yml/badge.svg)](https://github.com/m3lonxd/zen-browser-lite/actions/workflows/zen-lite-release.yml)
@@ -86,6 +88,10 @@ All three OS installers isolate `Zen Browser Lite` (`MOZ_APP_REMOTINGNAME=zen-li
 - **JS / Token / Import checks:** `10/10` Node tests in `scripts/tests/zen_lite_*.test.mjs`, `npm run tokens -- --check`, and `scripts/tests/zen_lite_import.py`.
 - **Free GitHub Actions Pipelines:** Multi-OS verification in [.github/workflows/zen-lite-ci.yml](.github/workflows/zen-lite-ci.yml) and cross-platform Windows/macOS/Linux release builds in [.github/workflows/zen-lite-release.yml](.github/workflows/zen-lite-release.yml).
 
-## Upstream & License
+## Credits, Trademark & License
 
-Based on [zen-browser/desktop](https://github.com/zen-browser/desktop) (`MPL-2.0`). Earlier experiments in this repository are preserved at branches `archive/zen-browser-lite-v1` and `archive/pure-rust-experiment`.
+- **Upstream Zen Browser:** Built on [zen-browser/desktop](https://github.com/zen-browser/desktop) ([zen-browser.app](https://zen-browser.app/)) by **The Zen Browser team**, licensed under the [Mozilla Public License 2.0 (MPL-2.0)](LICENSE).
+- **Mozilla / Firefox (Gecko):** Built atop Mozilla's Firefox / Gecko platform under **MPL-2.0**.
+- **Zen Browser Logo & Icons:** Official Zen icon assets are sourced unmodified from [zen-browser/branding-archive](https://github.com/zen-browser/branding-archive) under **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (`CC BY-NC-SA 4.0`)** — see [website/assets/ZEN-LOGO-NOTICE.txt](website/assets/ZEN-LOGO-NOTICE.txt). Used strictly non-commercially, with no claim of official affiliation or endorsement.
+- **Trademarks (MPL-2.0 §2.3):** "Zen Browser" and "Firefox" names and trademarks belong to their respective owners. This repository does not grant any trademark license; any upstream request to modify or remove branding will be respected promptly.
+- **Archive branches:** Earlier experiments in this repository are preserved at `archive/zen-browser-lite-v1` and `archive/pure-rust-experiment`.
