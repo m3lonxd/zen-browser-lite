@@ -95,4 +95,17 @@ command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t 
 command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 || true
 command -v kbuildsycoca5 >/dev/null 2>&1 && kbuildsycoca5 || true
 
+if [[ -w "$BIN_DIR" && ! -e "$BIN_DIR/distribution/policies.json" ]]; then
+  mkdir -p "$BIN_DIR/distribution"
+  cat > "$BIN_DIR/distribution/policies.json" <<'EOF'
+{
+  "policies": {
+    "DisableAppUpdate": true,
+    "AppAutoUpdate": false,
+    "BackgroundAppUpdate": false
+  }
+}
+EOF
+fi
+
 echo "Installed $LOCAL_BIN/zen-lite and $APPS_DIR/zen-lite.desktop"

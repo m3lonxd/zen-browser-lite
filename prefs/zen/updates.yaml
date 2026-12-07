@@ -2,5 +2,6 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
+# Zen Browser Lite ships updates via Zen Browser Lite releases rather than upstream updates.zen-browser.app.
 - name: zen.updates.show-update-notification
-  value: true
+  value: false

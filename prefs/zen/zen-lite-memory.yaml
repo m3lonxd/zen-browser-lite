@@ -135,3 +135,10 @@
 
 - name: browser.urlbar.speculativeConnect.enabled
   value: false
+
+# --- Upstream updater guard (prevent stock Zen MAR from overwriting Lite) ----
+- name: app.update.auto
+  value: false
+
+- name: app.update.background.enabled
+  value: false
