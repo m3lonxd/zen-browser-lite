@@ -137,6 +137,58 @@ ZenCommonUtils::GetProcessRssKb(uint64_t* aResult) {
 }
 
 NS_IMETHODIMP
+ZenCommonUtils::GetBrowserTreePssKb(uint64_t* aResult) {
+  uint64_t pssKb = zen_lite_get_tree_pss_kb();
+  if (pssKb == 0) {
+    return GetProcessPssKb(aResult);
+  }
+  *aResult = pssKb;
+  return NS_OK;
+}
+
+NS_IMETHODIMP
+ZenCommonUtils::MemoryPressureLevel(uint64_t aTotalKb, uint64_t aSoftBudgetKb,
+                                    uint64_t aHardBudgetKb, uint8_t* aResult) {
+  *aResult =
+      zen_lite_memory_pressure_level(aTotalKb, aSoftBudgetKb, aHardBudgetKb);
+  return NS_OK;
+}
+
+NS_IMETHODIMP
+ZenCommonUtils::EffectiveIdleThresholdMs(uint64_t aBaseThresholdMs,
+                                         uint64_t aTotalKb,
+                                         uint64_t aSoftBudgetKb,
+                                         uint64_t aHardBudgetKb,
+                                         uint64_t* aResult) {
+  *aResult = zen_lite_effective_idle_threshold_ms(aBaseThresholdMs, aTotalKb,
+                                                  aSoftBudgetKb, aHardBudgetKb);
+  return NS_OK;
+}
+
+NS_IMETHODIMP
+ZenCommonUtils::ShouldUnloadForBudget(uint32_t aFlags, uint64_t aIdleMs,
+                                      uint64_t aMinIdleMs,
+                                      bool aIncludePinned,
+                                      uint32_t aLiveEligibleCount,
+                                      uint32_t aMaxLiveTabs,
+                                      uint8_t aPressureLevel, bool* aResult) {
+  *aResult = zen_lite_should_unload_for_budget(
+      aFlags, aIdleMs, aMinIdleMs, aIncludePinned, aLiveEligibleCount,
+      aMaxLiveTabs, aPressureLevel);
+  return NS_OK;
+}
+
+NS_IMETHODIMP
+ZenCommonUtils::ShouldMinimizeMemory(uint32_t aDiscardedCount,
+                                     uint8_t aPressureLevel,
+                                     uint64_t aElapsedSinceLastMs,
+                                     uint64_t aCooldownMs, bool* aResult) {
+  *aResult = zen_lite_should_minimize_memory(
+      aDiscardedCount, aPressureLevel, aElapsedSinceLastMs, aCooldownMs);
+  return NS_OK;
+}
+
+NS_IMETHODIMP
 ZenCommonUtils::CanShare(bool* canShare) {
   auto aWindow = GetMostRecentWindow();
   if (!aWindow) {

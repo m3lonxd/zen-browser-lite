@@ -2,7 +2,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-# Zen Browser Lite low-memory profile (ported from v1 lite.js).
+# Zen Browser Lite low-memory profile.
 # All prefs are user-overridable defaults; Fission site isolation stays active.
 
 # --- Content processes -------------------------------------------------------
@@ -12,18 +12,45 @@
 - name: dom.ipc.processCount.webIsolated
   value: 1
 
-# --- Timed background tab unloader (ZenLiteTabUnloader.sys.mjs) --------------
+- name: dom.ipc.keepProcessesAlive.web
+  value: 0
+
+- name: dom.ipc.keepProcessesAlive.webIsolated.perOrigin
+  value: 0
+
+- name: dom.ipc.keepProcessesAlive.privilegedabout
+  value: 0
+
+# --- Timed + budget tab unloader (ZenLiteTabUnloader.sys.mjs) ----------------
 - name: zenlite.unloader.enabled
   value: true
 
 - name: zenlite.unloader.after-seconds
-  value: 600
+  value: 300
 
 - name: zenlite.unloader.check-seconds
-  value: 60
+  value: 30
 
 - name: zenlite.unloader.include-pinned
   value: false
+
+- name: zenlite.unloader.max-live-tabs
+  value: 4
+
+- name: zenlite.unloader.min-idle-seconds
+  value: 30
+
+- name: zenlite.unloader.soft-budget-mb
+  value: 650
+
+- name: zenlite.unloader.hard-budget-mb
+  value: 1000
+
+- name: zenlite.unloader.minimize-memory
+  value: true
+
+- name: zenlite.unloader.minimize-cooldown-seconds
+  value: 120
 
 # --- Firefox low-memory unloader ---------------------------------------------
 - name: browser.tabs.unloadOnLowMemory
@@ -38,17 +65,57 @@
   condition: "defined(XP_LINUX)"
 
 - name: browser.tabs.min_inactive_duration_before_unload
-  value: 300000
+  value: 180000
 
-# --- Memory & surface caches -------------------------------------------------
+# --- Memory, image, media, canvas & BFCache caps -----------------------------
 - name: browser.cache.memory.capacity
-  value: 16384
+  value: 8192
+
+- name: browser.cache.memory.max_entry_size
+  value: 2048
 
 - name: image.mem.surfacecache.max_size_kb
-  value: 524288
+  value: 65536
+
+- name: image.mem.surfacecache.discard_factor
+  value: 1
+
+- name: image.mem.surfacecache.min_expiration_ms
+  value: 15000
+
+- name: media.memory_caches_combined_limit_kb
+  value: 65536
+
+- name: media.memory_caches_combined_limit_pc_sysmem
+  value: 5
+
+- name: media.cache_readahead_limit
+  value: 15
+
+- name: media.cache_resume_threshold
+  value: 10
+
+- name: gfx.canvas.accelerated.cache-size
+  value: 64
 
 - name: browser.sessionhistory.max_total_viewers
+  value: 0
+
+- name: browser.sessionstore.max_tabs_undo
+  value: 5
+
+# --- SpiderMonkey JS GC & Service Workers ------------------------------------
+- name: javascript.options.mem.high_water_mark
+  value: 48
+
+- name: javascript.options.mem.gc_min_empty_chunk_count
+  value: 1
+
+- name: javascript.options.mem.gc_max_empty_chunk_count
   value: 2
+
+- name: dom.serviceWorkers.idle_timeout
+  value: 10000
 
 # --- Speculative background work ---------------------------------------------
 - name: browser.newtab.preload
@@ -59,3 +126,12 @@
 
 - name: network.dns.disablePrefetch
   value: true
+
+- name: network.http.speculative-parallel-limit
+  value: 0
+
+- name: browser.places.speculativeConnect.enabled
+  value: false
+
+- name: browser.urlbar.speculativeConnect.enabled
+  value: false

@@ -14,7 +14,10 @@ use crate::boosts_color_filter::{
 };
 use crate::boosts_style::{build_accent_color, hue_of_color};
 use crate::mouse_bounds::is_pointer_within_bounds;
-use crate::tab_unloader::{read_self_memory_kb, should_unload_tab};
+use crate::tab_unloader::{
+    effective_idle_threshold_ms, memory_pressure_level, read_browser_tree_memory_kb,
+    read_self_memory_kb, should_minimize_memory, should_unload_for_budget, should_unload_tab,
+};
 
 // `#[allow(unsafe_code)]` is needed in rustc 1.95 solely for `#[no_mangle]`;
 // function bodies contain zero `unsafe` blocks.
@@ -158,6 +161,73 @@ pub extern "C" fn zen_lite_get_process_rss_kb() -> u64 {
     read_self_memory_kb().rss_kb
 }
 
+#[allow(unsafe_code)]
+#[no_mangle]
+pub extern "C" fn zen_lite_get_tree_pss_kb() -> u64 {
+    let m = read_browser_tree_memory_kb();
+    m.pss_kb.saturating_add(m.swap_pss_kb)
+}
+
+#[allow(unsafe_code)]
+#[no_mangle]
+pub extern "C" fn zen_lite_memory_pressure_level(
+    total_kb: u64,
+    soft_budget_kb: u64,
+    hard_budget_kb: u64,
+) -> u8 {
+    memory_pressure_level(total_kb, soft_budget_kb, hard_budget_kb)
+}
+
+#[allow(unsafe_code)]
+#[no_mangle]
+pub extern "C" fn zen_lite_effective_idle_threshold_ms(
+    base_threshold_ms: u64,
+    total_kb: u64,
+    soft_budget_kb: u64,
+    hard_budget_kb: u64,
+) -> u64 {
+    effective_idle_threshold_ms(base_threshold_ms, total_kb, soft_budget_kb, hard_budget_kb)
+}
+
+#[allow(unsafe_code)]
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "C" fn zen_lite_should_unload_for_budget(
+    flags: u32,
+    idle_ms: u64,
+    min_idle_ms: u64,
+    include_pinned: bool,
+    live_eligible_count: u32,
+    max_live_tabs: u32,
+    pressure_level: u8,
+) -> bool {
+    should_unload_for_budget(
+        flags,
+        idle_ms,
+        min_idle_ms,
+        include_pinned,
+        live_eligible_count,
+        max_live_tabs,
+        pressure_level,
+    )
+}
+
+#[allow(unsafe_code)]
+#[no_mangle]
+pub extern "C" fn zen_lite_should_minimize_memory(
+    discarded_count: u32,
+    pressure_level: u8,
+    elapsed_since_last_ms: u64,
+    cooldown_ms: u64,
+) -> bool {
+    should_minimize_memory(
+        discarded_count,
+        pressure_level,
+        elapsed_since_last_ms,
+        cooldown_ms,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -221,5 +291,18 @@ mod tests {
         assert!(!zen_lite_should_unload_tab(1 << 13, 600_000, 600_000, true));
         let _ = zen_lite_get_process_pss_kb();
         let _ = zen_lite_get_process_rss_kb();
+        let _ = zen_lite_get_tree_pss_kb();
+        assert_eq!(
+            zen_lite_memory_pressure_level(700_000, 650_000, 1_000_000),
+            1
+        );
+        assert_eq!(
+            zen_lite_effective_idle_threshold_ms(300_000, 1_000_000, 650_000, 1_000_000),
+            30_000
+        );
+        assert!(zen_lite_should_unload_for_budget(
+            0, 30_000, 30_000, false, 5, 4, 0
+        ));
+        assert!(zen_lite_should_minimize_memory(1, 0, 120_000, 120_000));
     }
 }

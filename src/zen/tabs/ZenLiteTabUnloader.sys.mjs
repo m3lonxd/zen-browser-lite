@@ -14,6 +14,10 @@
 const PREFIX = "zenlite.unloader.";
 const MIN_CHECK_SECONDS = 5;
 const MIN_AFTER_SECONDS = 10;
+const MIN_COOLDOWN_SECONDS = 10;
+const PRESSURE_NORMAL = 0;
+const PRESSURE_SOFT = 1;
+const PRESSURE_HARD = 2;
 
 function prefInt(name, fallback, min) {
   let value;
@@ -37,6 +41,8 @@ const firstSeen = new WeakMap();
 let initialized = false;
 let stopped = false;
 let timer = null;
+let hasMinimized = false;
+let lastMinimizeAt = 0;
 
 export const TAB_FLAGS = {
   UNLOADED: 1 << 0,
@@ -91,14 +97,123 @@ export function computeTabFlags(tab) {
   return flags;
 }
 
-function shouldUnloadTabJsFallback(flags, idleMs, thresholdMs, includePinned) {
+function isProtected(flags, includePinned) {
   if ((flags & ALWAYS_PROTECTED_MASK) !== 0) {
-    return false;
+    return true;
   }
-  if (!includePinned && (flags & PINNED_MASK) !== 0) {
+  return !includePinned && (flags & PINNED_MASK) !== 0;
+}
+
+function shouldUnloadTabJsFallback(flags, idleMs, thresholdMs, includePinned) {
+  if (isProtected(flags, includePinned)) {
     return false;
   }
   return idleMs >= thresholdMs;
+}
+
+function memoryPressureLevel(totalKb, softBudgetKb, hardBudgetKb) {
+  if (typeof Services.zen?.memoryPressureLevel === "function") {
+    return Number(
+      Services.zen.memoryPressureLevel(totalKb, softBudgetKb, hardBudgetKb)
+    );
+  }
+  if (totalKb <= 0) {
+    return PRESSURE_NORMAL;
+  }
+  if (hardBudgetKb > 0 && totalKb >= hardBudgetKb) {
+    return PRESSURE_HARD;
+  }
+  if (softBudgetKb > 0 && totalKb >= softBudgetKb) {
+    return PRESSURE_SOFT;
+  }
+  return PRESSURE_NORMAL;
+}
+
+function clampScaledThreshold(scaledMs, floorMs, baseMs) {
+  return Math.min(baseMs, Math.max(floorMs, scaledMs));
+}
+
+function effectiveIdleThresholdMs(
+  baseThresholdMs,
+  totalKb,
+  softBudgetKb,
+  hardBudgetKb
+) {
+  if (typeof Services.zen?.effectiveIdleThresholdMs === "function") {
+    return Number(
+      Services.zen.effectiveIdleThresholdMs(
+        baseThresholdMs,
+        totalKb,
+        softBudgetKb,
+        hardBudgetKb
+      )
+    );
+  }
+  const pressure = memoryPressureLevel(totalKb, softBudgetKb, hardBudgetKb);
+  if (pressure >= PRESSURE_HARD) {
+    return clampScaledThreshold(
+      Math.floor(baseThresholdMs / 10),
+      15_000,
+      baseThresholdMs
+    );
+  }
+  if (pressure >= PRESSURE_SOFT) {
+    return clampScaledThreshold(
+      Math.floor(baseThresholdMs / 3),
+      30_000,
+      baseThresholdMs
+    );
+  }
+  return baseThresholdMs;
+}
+
+function shouldUnloadForBudget(
+  flags,
+  idleMs,
+  minIdleMs,
+  includePinned,
+  liveEligibleCount,
+  maxLiveTabs,
+  pressureLevel
+) {
+  if (typeof Services.zen?.shouldUnloadForBudget === "function") {
+    return Services.zen.shouldUnloadForBudget(
+      flags,
+      idleMs,
+      minIdleMs,
+      includePinned,
+      liveEligibleCount,
+      maxLiveTabs,
+      pressureLevel
+    );
+  }
+  if (isProtected(flags, includePinned) || idleMs < minIdleMs) {
+    return false;
+  }
+  return (
+    (maxLiveTabs > 0 && liveEligibleCount > maxLiveTabs) ||
+    pressureLevel >= PRESSURE_HARD
+  );
+}
+
+function shouldMinimizeMemory(
+  discardedCount,
+  pressureLevel,
+  elapsedSinceLastMs,
+  cooldownMs
+) {
+  if (typeof Services.zen?.shouldMinimizeMemory === "function") {
+    return Services.zen.shouldMinimizeMemory(
+      discardedCount,
+      pressureLevel,
+      elapsedSinceLastMs,
+      cooldownMs
+    );
+  }
+  if (elapsedSinceLastMs < cooldownMs) {
+    return false;
+  }
+  return discardedCount > 0 || pressureLevel >= PRESSURE_SOFT;
 }
 
 export function shouldUnloadTab(tab, now, afterMs, includePinned) {
@@ -116,59 +231,69 @@ export function shouldUnloadTab(tab, now, afterMs, includePinned) {
 }
 
 function idleThresholdMs() {
-  return prefInt("after-seconds", 600, MIN_AFTER_SECONDS) * 1000;
+  return prefInt("after-seconds", 300, MIN_AFTER_SECONDS) * 1000;
 }
 
-async function sweepWindow(win, now, afterMs, includePinned) {
-  const gBrowser = win.gBrowser;
-  if (!gBrowser || win.closed) {
+async function getProcInfoTotalKb() {
+  try {
+    const info = await ChromeUtils.requestProcInfo();
+    let totalBytes = info?.memory || 0;
+    for (const child of info?.children ?? []) {
+      totalBytes += child?.memory || 0;
+    }
+    return Math.floor(totalBytes / 1024);
+  } catch {
+    return 0;
+  }
+}
+
+function readZenTreePssKb() {
+  if (typeof Services.zen?.getBrowserTreePssKb === "function") {
+    return Number(Services.zen.getBrowserTreePssKb()) || 0;
+  }
+  return 0;
+}
+
+function readSingleProcessFallbackKb() {
+  const { pssKb, rssKb } = ZenLiteTabUnloader.getProcessMemoryKb();
+  return pssKb || rssKb || 0;
+}
+
+function readBrowserTreeMemoryKbOrPromise() {
+  const hasProcInfo =
+    typeof ChromeUtils !== "undefined" &&
+    typeof ChromeUtils?.requestProcInfo === "function";
+  const isNonLinux = Services.appinfo?.OS && Services.appinfo.OS !== "Linux";
+  if (isNonLinux && hasProcInfo) {
+    return getProcInfoTotalKb().then(
+      procKb => procKb || readZenTreePssKb() || readSingleProcessFallbackKb()
+    );
+  }
+  const treeKb = readZenTreePssKb();
+  if (treeKb > 0) {
+    return treeKb;
+  }
+  if (hasProcInfo) {
+    return getProcInfoTotalKb().then(
+      procKb => procKb || readSingleProcessFallbackKb()
+    );
+  }
+  return readSingleProcessFallbackKb();
+}
+
+async function getBrowserTreeMemoryKb() {
+  return await readBrowserTreeMemoryKbOrPromise();
+}
+
+function triggerMemoryCompaction() {
+  if (typeof Cc === "undefined" || typeof Ci === "undefined") {
     return;
   }
-  const tabs = win.gZenWorkspaces?.allStoredTabs ?? gBrowser.tabs;
-  for (const tab of tabs) {
-    if (stopped || win.closed || !prefBool("enabled", true)) {
-      return;
-    }
-    if (!firstSeen.has(tab)) {
-      firstSeen.set(tab, now);
-    }
-    if (
-      !tab.isConnected ||
-      tab.ownerGlobal !== win ||
-      !shouldUnloadTab(tab, now, afterMs, includePinned)
-    ) {
-      continue;
-    }
-    const browser = tab.linkedBrowser;
-    const windowGlobal = browser.browsingContext?.currentWindowGlobal;
-    try {
-      if (!(await gBrowser.TabStateFlusher.flush(browser))) {
-        continue;
-      }
-      // A flush yields to the UI: do not discard a tab that moved, navigated,
-      // was used or gained a protection while awaiting session state.
-      if (
-        stopped ||
-        win.closed ||
-        !prefBool("enabled", true) ||
-        !tab.isConnected ||
-        tab.ownerGlobal !== win ||
-        tab.linkedBrowser !== browser ||
-        browser.browsingContext?.currentWindowGlobal !== windowGlobal ||
-        !shouldUnloadTab(
-          tab,
-          Date.now(),
-          idleThresholdMs(),
-          prefBool("include-pinned", false)
-        )
-      ) {
-        continue;
-      }
-      gBrowser.discardBrowser(tab);
-    } catch (e) {
-      console.error("Zen Browser Lite: could not unload tab", e);
-    }
-  }
+  try {
+    Cc["@mozilla.org/memory-reporter-manager;1"]
+      ?.getService?.(Ci.nsIMemoryReporterManager)
+      ?.minimizeMemoryUsage?.(() => {});
+  } catch {}
 }
 
 async function sweep() {
@@ -178,10 +303,169 @@ async function sweep() {
   try {
     if (prefBool("enabled", true)) {
       const now = Date.now();
-      const afterMs = idleThresholdMs();
+      const baseAfterMs = idleThresholdMs();
       const includePinned = prefBool("include-pinned", false);
+      const maxLiveTabs = prefInt("max-live-tabs", 4, 0);
+      const minIdleMs = prefInt("min-idle-seconds", 30, 0) * 1000;
+      const softBudgetKb = prefInt("soft-budget-mb", 650, 0) * 1024;
+      const hardBudgetKb = prefInt("hard-budget-mb", 1000, 0) * 1024;
+      const memOrPromise = readBrowserTreeMemoryKbOrPromise();
+      const totalKb =
+        typeof memOrPromise === "number" ? memOrPromise : await memOrPromise;
+      const pressureLevel = memoryPressureLevel(
+        totalKb,
+        softBudgetKb,
+        hardBudgetKb
+      );
+      const effectiveAfterMs = effectiveIdleThresholdMs(
+        baseAfterMs,
+        totalKb,
+        softBudgetKb,
+        hardBudgetKb
+      );
+
+      const candidates = [];
+      let liveEligible = 0;
+      let order = 0;
       for (const win of Services.wm.getEnumerator("navigator:browser")) {
-        await sweepWindow(win, now, afterMs, includePinned);
+        const gBrowser = win.gBrowser;
+        if (!gBrowser || win.closed) {
+          continue;
+        }
+        const tabs = win.gZenWorkspaces?.allStoredTabs ?? gBrowser.tabs;
+        for (const tab of tabs) {
+          if (!firstSeen.has(tab)) {
+            firstSeen.set(tab, now);
+          }
+          if (!tab.isConnected || tab.ownerGlobal !== win || !tab.linkedBrowser) {
+            continue;
+          }
+          const flags = computeTabFlags(tab);
+          if (!isProtected(flags, includePinned)) {
+            liveEligible += 1;
+          }
+          const seenAt = firstSeen.get(tab) ?? now;
+          const lastSeenAt = Math.max(tab.lastAccessed || 0, seenAt);
+          const lruAt = tab.lastAccessed || seenAt;
+          candidates.push({
+            win,
+            gBrowser,
+            tab,
+            lastSeenAt,
+            lruAt,
+            order: order++,
+          });
+        }
+      }
+
+      candidates.sort((a, b) => a.lruAt - b.lruAt || a.order - b.order);
+
+      let discardedCount = 0;
+      for (const { win, gBrowser, tab, lastSeenAt } of candidates) {
+        if (stopped || win.closed || !prefBool("enabled", true)) {
+          break;
+        }
+        if (!tab.isConnected || tab.ownerGlobal !== win || !tab.linkedBrowser) {
+          continue;
+        }
+        const flags = computeTabFlags(tab);
+        const idleMs = Math.max(0, now - lastSeenAt);
+        const byAge = shouldUnloadTab(tab, now, effectiveAfterMs, includePinned);
+        const byBudget =
+          !byAge &&
+          shouldUnloadForBudget(
+            flags,
+            idleMs,
+            minIdleMs,
+            includePinned,
+            liveEligible,
+            maxLiveTabs,
+            pressureLevel
+          );
+        if (!byAge && !byBudget) {
+          continue;
+        }
+        const browser = tab.linkedBrowser;
+        const windowGlobal = browser.browsingContext?.currentWindowGlobal;
+        try {
+          if (!(await gBrowser.TabStateFlusher.flush(browser))) {
+            continue;
+          }
+          if (
+            stopped ||
+            win.closed ||
+            !prefBool("enabled", true) ||
+            !tab.isConnected ||
+            tab.ownerGlobal !== win ||
+            tab.linkedBrowser !== browser ||
+            browser.browsingContext?.currentWindowGlobal !== windowGlobal
+          ) {
+            continue;
+          }
+          const nowAfter = Date.now();
+          const currentIncludePinned = prefBool("include-pinned", false);
+          const currentBaseAfterMs = idleThresholdMs();
+          const currentEffectiveAfterMs = effectiveIdleThresholdMs(
+            currentBaseAfterMs,
+            totalKb,
+            softBudgetKb,
+            hardBudgetKb
+          );
+          const currentFlags = computeTabFlags(tab);
+          const currentSeenAt = firstSeen.get(tab) ?? nowAfter;
+          const currentIdleMs = Math.max(
+            0,
+            nowAfter - Math.max(tab.lastAccessed || 0, currentSeenAt)
+          );
+          const stillAge = shouldUnloadTab(
+            tab,
+            nowAfter,
+            currentEffectiveAfterMs,
+            currentIncludePinned
+          );
+          const stillBudget =
+            !stillAge &&
+            shouldUnloadForBudget(
+              currentFlags,
+              currentIdleMs,
+              prefInt("min-idle-seconds", 30, 0) * 1000,
+              currentIncludePinned,
+              liveEligible,
+              prefInt("max-live-tabs", 4, 0),
+              pressureLevel
+            );
+          if (!stillAge && !stillBudget) {
+            continue;
+          }
+          gBrowser.discardBrowser(tab);
+          if (!tab.linkedPanel) {
+            liveEligible = Math.max(0, liveEligible - 1);
+            discardedCount += 1;
+          }
+        } catch (e) {
+          console.error("Zen Browser Lite: could not unload tab", e);
+        }
+      }
+
+      if (!stopped && prefBool("enabled", true) && prefBool("minimize-memory", true)) {
+        const afterSweepNow = Date.now();
+        const cooldownMs =
+          prefInt("minimize-cooldown-seconds", 120, MIN_COOLDOWN_SECONDS) * 1000;
+        const elapsedSinceLastMs = hasMinimized
+          ? Math.max(0, afterSweepNow - lastMinimizeAt)
+          : cooldownMs;
+        if (
+          shouldMinimizeMemory(
+            discardedCount,
+            pressureLevel,
+            elapsedSinceLastMs,
+            cooldownMs
+          )
+        ) {
+          hasMinimized = true;
+          lastMinimizeAt = afterSweepNow;
+          triggerMemoryCompaction();
+        }
       }
     }
   } catch (e) {
@@ -197,7 +481,7 @@ function schedule() {
   timer ??= Cc["@mozilla.org/timer;1"].createInstance(Ci.nsITimer);
   timer.initWithCallback(
     sweep,
-    prefInt("check-seconds", 60, MIN_CHECK_SECONDS) * 1000,
+    prefInt("check-seconds", 30, MIN_CHECK_SECONDS) * 1000,
     Ci.nsITimer.TYPE_ONE_SHOT
   );
 }
@@ -229,4 +513,5 @@ export const ZenLiteTabUnloader = {
     }
     return { pssKb: 0, rssKb: 0 };
   },
+  getBrowserTreeMemoryKb,
 };

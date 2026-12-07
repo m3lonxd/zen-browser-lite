@@ -62,4 +62,35 @@ interface nsIZenCommonUtils : nsISupports {
    * @brief Current process resident set size (RSS) in KiB via Rust.
    */
   uint64_t getProcessRssKb();
+  /*
+   * @brief Total browser process-tree PSS + SwapPss in KiB via Rust.
+   */
+  uint64_t getBrowserTreePssKb();
+  /*
+   * @brief Classify total browser memory against soft/hard budgets (0=normal, 1=soft, 2=hard).
+   */
+  uint8_t memoryPressureLevel(in uint64_t totalKb, in uint64_t softBudgetKb,
+                              in uint64_t hardBudgetKb);
+  /*
+   * @brief Compute pressure-adjusted idle unload threshold in ms via Rust.
+   */
+  uint64_t effectiveIdleThresholdMs(in uint64_t baseThresholdMs,
+                                    in uint64_t totalKb,
+                                    in uint64_t softBudgetKb,
+                                    in uint64_t hardBudgetKb);
+  /*
+   * @brief Evaluate LRU live-tab cap / hard-pressure eviction policy in Rust.
+   */
+  boolean shouldUnloadForBudget(in uint32_t flags, in uint64_t idleMs,
+                                in uint64_t minIdleMs, in boolean includePinned,
+                                in uint32_t liveEligibleCount,
+                                in uint32_t maxLiveTabs,
+                                in uint8_t pressureLevel);
+  /*
+   * @brief Evaluate whether heap/GC/CC compaction should run in Rust.
+   */
+  boolean shouldMinimizeMemory(in uint32_t discardedCount,
+                               in uint8_t pressureLevel,
+                               in uint64_t elapsedSinceLastMs,
+                               in uint64_t cooldownMs);
 };
