@@ -5,8 +5,8 @@
 *.patch linguist-generated=true
 *.d.ts linguist-language=TypeScript
 
-src/zen/tests/** linguist-vendored
-tools/virustotal-checker/src/json.hpp linguist-vendored
+src/zen/tests/** linguist-vendored=true
+tools/virustotal-checker/src/json.hpp linguist-vendored=true
 
 *.patch text eol=lf
 *.css text eol=lf

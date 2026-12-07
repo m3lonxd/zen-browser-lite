@@ -3,6 +3,9 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 //! Pure Rust, zero-dependency core linked into Gecko (`gkrust`) for Zen Browser Lite.
+//!
+//! Houses the boosts color filter, accent cache, style math, compact-mode mouse
+//! bounds, timed tab unloader, and their `extern "C"` FFI boundary.
 
 #![deny(unsafe_code)]
 
