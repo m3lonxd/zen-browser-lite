@@ -57,7 +57,7 @@ jobs:
           fi
 
           ISSUE_TITLE="Upstream Zen ${UPSTREAM_TAG} released — sync needed"
-          OPEN_ISSUE=$(gh issue list --repo "${{ github.repository }}" --state open --search "Upstream Zen ${UPSTREAM_TAG} released in:title" --json number,title --jq --arg t "$ISSUE_TITLE" 'map(select(.title == $t)) | .[0].number // empty')
+          OPEN_ISSUE=$(gh issue list --repo "${{ github.repository }}" --state open --search "Upstream Zen ${UPSTREAM_TAG} released in:title" --json number,title | jq -r --arg t "$ISSUE_TITLE" 'map(select(.title == $t)) | .[0].number // empty')
           if [[ -n "$OPEN_ISSUE" ]]; then
             echo "Tracking issue #$OPEN_ISSUE already open for $UPSTREAM_TAG."
             exit 0
